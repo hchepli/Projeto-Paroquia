@@ -108,29 +108,39 @@ services:
     # healthcheck: vem do Dockerfile (/api/health)
 
   # ----------------------------------------------------------
-  # Bloco 5: Caddy entra aqui (único serviço com ports 80/443).
+  # Proxy reverso: ÚNICO serviço com porta no host (80/443).
+  # HTTPS automático (Let's Encrypt em prod, CA interna em localhost).
   # ----------------------------------------------------------
-  # caddy:
-  #   image: caddy:2
-  #   restart: unless-stopped
-  #   ports: ['80:80', '443:443']
-  #   volumes:
-  #     - ./Caddyfile:/etc/caddy/Caddyfile:ro
-  #     - caddy_data:/data
-  #     - caddy_config:/config
-  #   networks: [interna]
-  #   depends_on: [admin]
-
-  # ----------------------------------------------------------
-  # Pós-go-live: next-web entra aqui, igual ao admin.
-  # ----------------------------------------------------------
-  # web:
-  #   build: { context: ./frontend/next-web }
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      # Produção: 0.0.0.0 (padrão). Local: CADDY_BIND=127.0.0.1 no .env.prod
+      # para não expor na rede Wi-Fi/LAN.
+      - '${CADDY_BIND:-0.0.0.0}:80:80'
+      - '${CADDY_BIND:-0.0.0.0}:443:443'
+      - '${CADDY_BIND:-0.0.0.0}:443:443/udp' # HTTP/3 (na VPS, liberar UDP 443)
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?defina SITE_ADDRESS no .env.prod}
+      CADDY_ENV: ${CADDY_ENV:-prod}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy:/etc/caddy/env:ro
+      - caddy_data:/data # certificados: PRECISA persistir
+      - caddy_config:/config
+    depends_on:
+      admin:
+        condition: service_healthy
+    networks: [interna]
+    deploy:
+      resources:
+        limits: { memory: 128m, cpus: '0.5' }
+    logging: *logging
 
 volumes:
   pgdata:
-  # caddy_data:
-  # caddy_config:
+  caddy_data:
+  caddy_config:
 
 networks:
   interna:

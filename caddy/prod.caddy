@@ -1,0 +1,4 @@
+# Só em produção: o navegador passa a recusar HTTP neste domínio por 1 ano.
+# Sem includeSubDomains/preload de propósito (outros subdomínios podem
+# não ter HTTPS ainda). Rever no go-live.
+header Strict-Transport-Security "max-age=31536000"

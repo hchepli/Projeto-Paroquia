@@ -1,0 +1,46 @@
+# ============================================================
+# Sistema Paroquial - Proxy reverso (único serviço com porta no host)
+# SITE_ADDRESS: "localhost" (teste local, CA interna do Caddy)
+#               ou "admin.seudominio.com.br" (Let's Encrypt automático)
+# CADDY_ENV:    local | prod -> importa caddy/<env>.caddy
+# A API (Nest) NÃO é publicada (Decisão 3a): só o admin a alcança.
+# ============================================================
+
+(common) {
+	# Compressão de respostas
+	encode zstd gzip
+
+	# Teto de corpo (cobre upload sem Content-Length). O admin limita a 10 MB.
+	request_body {
+		max_size 11MB
+	}
+
+	# Não anunciar o software do servidor
+	header {
+		-Server
+		-X-Powered-By
+	}
+
+	# Log de acesso em JSON no stdout do container (rotação pelo Docker)
+	log {
+		format json
+	}
+}
+
+{$SITE_ADDRESS} {
+	import common
+	import /etc/caddy/env/{$CADDY_ENV}.caddy
+
+	# Repassa Host original e define X-Forwarded-For com o IP real do
+	# visitante, DESCARTANDO qualquer X-Forwarded-For enviado pelo navegador.
+	reverse_proxy admin:3001 {
+		header_down -Via
+	}
+}
+
+# Pós-go-live: site público
+# www.seudominio.com.br, seudominio.com.br {
+# 	import common
+# 	import /etc/caddy/env/{$CADDY_ENV}.caddy
+# 	reverse_proxy web:3002
+# }
