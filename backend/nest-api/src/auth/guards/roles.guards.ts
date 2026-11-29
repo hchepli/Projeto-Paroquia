@@ -8,6 +8,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import type { AuthenticatedRequest } from '../decorators/current-user.decorator';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -27,7 +28,7 @@ export class RolesGuard implements CanActivate {
     );
     if (!requiredRoles || requiredRoles.length === 0) return true;
 
-    const user = context.switchToHttp().getRequest().user;
+    const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;
     if (!user || !requiredRoles.includes(user.roleName)) {
       throw new ForbiddenException(
         'Você não tem permissão para acessar este recurso.',

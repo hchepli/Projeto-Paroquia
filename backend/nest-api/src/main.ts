@@ -13,8 +13,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
 
-  const isProduction = config.get('NODE_ENV') === 'production';
-  const swaggerFlag = config.get('ENABLE_SWAGGER');
+  const isProduction = config.get<string>('NODE_ENV') === 'production';
+  const swaggerFlag = config.get<string | boolean>('ENABLE_SWAGGER');
   const swaggerEnabled =
     !isProduction || swaggerFlag === true || swaggerFlag === 'true';
 
@@ -55,4 +55,7 @@ async function bootstrap() {
 
   await app.listen(config.get<number>('PORT') ?? 3000);
 }
-bootstrap();
+bootstrap().catch((err: unknown) => {
+  console.error('Falha ao iniciar a API:', err);
+  process.exit(1);
+});

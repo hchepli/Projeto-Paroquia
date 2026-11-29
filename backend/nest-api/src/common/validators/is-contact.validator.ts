@@ -6,7 +6,7 @@ import { isValidContact, normalizeContact } from '../utils/contact.util';
 /** Normaliza (Transform) e valida: e-mail ou telefone BR com DDD. */
 export function IsContact(validationOptions?: ValidationOptions) {
   return function (object: object, propertyName: string) {
-    Transform(({ value }) =>
+    Transform(({ value }: { value: unknown }) =>
       typeof value === 'string' ? normalizeContact(value) : value,
     )(object, propertyName);
     registerDecorator({

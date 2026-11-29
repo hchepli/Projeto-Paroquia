@@ -7,11 +7,12 @@ import { ThrottlerGuard } from '@nestjs/throttler';
  */
 @Injectable()
 export class LoginThrottlerGuard extends ThrottlerGuard {
-  protected async getTracker(req: Record<string, any>): Promise<string> {
+  // A assinatura da classe-mãe exige Promise; não há nada assíncrono aqui.
+  protected getTracker(req: Record<string, unknown>): Promise<string> {
+    const body = req.body as { email?: unknown } | undefined;
     const email =
-      typeof req.body?.email === 'string'
-        ? req.body.email.trim().toLowerCase()
-        : '';
-    return email ? `login:${email}` : `login-ip:${req.ip}`;
+      typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const ip = typeof req.ip === 'string' ? req.ip : 'desconhecido';
+    return Promise.resolve(email ? `login:${email}` : `login-ip:${ip}`);
   }
 }

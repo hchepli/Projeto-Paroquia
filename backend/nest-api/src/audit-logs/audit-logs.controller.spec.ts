@@ -17,7 +17,7 @@ describe('AuditLogsController', () => {
       page: 1,
       limit: 10,
     });
-    await controller.findAll({ limit: 10 } as any);
+    await controller.findAll({ limit: 10 });
     expect(service.findAll).toHaveBeenCalledWith({ limit: 10 });
   });
 

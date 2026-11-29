@@ -15,8 +15,22 @@ import {
 } from '../decorators/auditable.decorator';
 import { AuditLogsService } from '../audit-logs.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { AuthUser } from '../../auth/decorators/current-user.decorator';
 
 type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE';
+
+/** O que o interceptor lê da request do Express. */
+type AuditRequest = {
+  method: string;
+  params?: Record<string, string>;
+  body?: unknown;
+  user?: AuthUser;
+};
+
+/** Qualquer delegate do Prisma (prisma.mass, prisma.event...) visto de forma genérica. */
+type FindUniqueFn = (args: {
+  where: { id: string | number };
+}) => Promise<unknown>;
 
 // Comparação em minúsculas (case-insensitive). Nunca vão para os logs (RNF005 + RNF011).
 const SENSITIVE_KEYS = new Set([
@@ -48,10 +62,19 @@ const LABEL_KEYS = ['name', 'title', 'nome', 'titulo'];
 // Entidades cujo "name" é nome de pessoa (LGPD, RNF007): não gravam rótulo.
 const NO_LABEL_ENTITIES = new Set(['User', 'Volunteer']);
 
-export function sanitize(value: any): any {
-  if (Array.isArray(value)) return value.map(sanitize);
-  if (value && typeof value === 'object' && !(value instanceof Date)) {
-    const out: Record<string, any> = {};
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    !(value instanceof Date)
+  );
+}
+
+export function sanitize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((v: unknown) => sanitize(v));
+  if (isRecord(value)) {
+    const out: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(value)) {
       const k = key.toLowerCase();
       if (SENSITIVE_KEYS.has(k)) continue;
@@ -62,9 +85,8 @@ export function sanitize(value: any): any {
   return value;
 }
 
-function pickLabel(data: any): string | undefined {
-  if (!data || typeof data !== 'object' || Array.isArray(data))
-    return undefined;
+function pickLabel(data: unknown): string | undefined {
+  if (!isRecord(data)) return undefined;
   for (const key of LABEL_KEYS) {
     const v = data[key];
     if (typeof v === 'string' && v.trim()) return v.trim().slice(0, 120);
@@ -74,8 +96,8 @@ function pickLabel(data: any): string | undefined {
 
 function resolveLabel(
   entity: string,
-  response: any,
-  previousData: any,
+  response: unknown,
+  previousData: unknown,
 ): string | undefined {
   if (NO_LABEL_ENTITIES.has(entity)) return undefined;
   return pickLabel(response) ?? pickLabel(previousData);
@@ -95,18 +117,22 @@ function resolveAction(
 
 function resolveEntityId(
   options: AuditableOptions,
-  request: any,
-  response: any,
+  request: AuditRequest,
+  response: unknown,
 ): string | undefined {
-  const raw =
+  const responseId = isRecord(response) ? response.id : undefined;
+  const raw: unknown =
     typeof options.entityId === 'function'
       ? options.entityId({
           params: request.params ?? {},
           body: request.body,
           response,
         })
-      : (options.entityId ?? response?.id ?? request.params?.id);
-  if (raw === undefined || raw === null || raw === '') return undefined;
+      : (options.entityId ?? responseId ?? request.params?.id);
+
+  // Só ids escalares viram entityId; qualquer outra coisa não é logada.
+  if (typeof raw !== 'string' && typeof raw !== 'number') return undefined;
+  if (raw === '') return undefined;
   // audit.entityId é VarChar(36): trunca para nunca estourar (P2000) e perder o log
   return String(raw).slice(0, 36);
 }
@@ -124,7 +150,7 @@ export class AuditInterceptor implements NestInterceptor {
   async intercept(
     context: ExecutionContext,
     next: CallHandler,
-  ): Promise<Observable<any>> {
+  ): Promise<Observable<unknown>> {
     const entityName = this.reflector.get<string>(
       AUDITABLE_KEY,
       context.getHandler(),
@@ -137,7 +163,7 @@ export class AuditInterceptor implements NestInterceptor {
         context.getHandler(),
       ) ?? {};
 
-    const request = context.switchToHttp().getRequest();
+    const request = context.switchToHttp().getRequest<AuditRequest>();
     const userId = request.user?.userId;
     // Proteção extra: sem usuário autenticado (rota pública), não loga
     if (!userId) return next.handle();
@@ -145,15 +171,20 @@ export class AuditInterceptor implements NestInterceptor {
     const action = resolveAction(request.method, options.action);
     if (!action) return next.handle();
 
-    const params = request.params;
+    const paramId = request.params?.id;
     const modelKey = entityName.charAt(0).toLowerCase() + entityName.slice(1);
 
-    let previousData: any = null;
+    let previousData: unknown = null;
 
     // Em UPDATE/DELETE busca o registro ANTES de a request seguir (dados_anteriores reais)
-    if ((action === 'UPDATE' || action === 'DELETE') && params?.id) {
-      const delegate = (this.prismaService as any)[modelKey];
-      if (typeof delegate?.findUnique !== 'function') {
+    if ((action === 'UPDATE' || action === 'DELETE') && paramId) {
+      // Acesso dinâmico ao model: o nome vem do @Auditable('X').
+      const delegate = (
+        this.prismaService as unknown as Record<string, unknown>
+      )[modelKey];
+      const findUnique = isRecord(delegate) ? delegate.findUnique : undefined;
+
+      if (typeof findUnique !== 'function') {
         // @Auditable('X') sem model prisma.x: antes isso falhava em silêncio
         this.logger.warn(
           `@Auditable('${entityName}'): model "${modelKey}" não existe no Prisma; dados_anteriores não serão gravados.`,
@@ -161,8 +192,10 @@ export class AuditInterceptor implements NestInterceptor {
       } else {
         try {
           // ids numéricos chegam como string na URL; models com id Int exigem number
-          const id = /^\d+$/.test(params.id) ? Number(params.id) : params.id;
-          previousData = await delegate.findUnique({ where: { id } });
+          const id = /^\d+$/.test(paramId) ? Number(paramId) : paramId;
+          previousData = await (findUnique as FindUniqueFn).call(delegate, {
+            where: { id },
+          });
         } catch {
           previousData = null;
         }
@@ -171,7 +204,7 @@ export class AuditInterceptor implements NestInterceptor {
 
     return next.handle().pipe(
       tap({
-        next: (response) => {
+        next: (response: unknown) => {
           // fire-and-forget: falha no log NUNCA derruba nem atrasa a request principal.
           // Se o handler lançar exceção, o `next` do tap não roda: nada é logado.
           void this.record(
@@ -193,9 +226,9 @@ export class AuditInterceptor implements NestInterceptor {
     userId: string,
     entity: string,
     options: AuditableOptions,
-    request: any,
-    previousData: any,
-    response: any,
+    request: AuditRequest,
+    previousData: unknown,
+    response: unknown,
   ) {
     try {
       const entityId = resolveEntityId(options, request, response);

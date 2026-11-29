@@ -1,4 +1,3 @@
-// src/auth/decorators/current-user.decorator.ts
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 
 // Formato definido pela JwtStrategy.validate()
@@ -10,7 +9,10 @@ export interface AuthUser {
   pastoralGroupId: number | null;
 }
 
+/** Request depois do JwtAuthGuard. Reaproveitado por guards e interceptors. */
+export type AuthenticatedRequest = { user?: AuthUser };
+
 export const CurrentUser = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext): AuthUser =>
-    ctx.switchToHttp().getRequest().user,
+  (_data: unknown, ctx: ExecutionContext): AuthUser | undefined =>
+    ctx.switchToHttp().getRequest<AuthenticatedRequest>().user,
 );

@@ -22,6 +22,6 @@ export function normalizeRole(value: string): string {
 }
 
 export const NormalizeRole = () =>
-  Transform(({ value }) =>
+  Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? normalizeRole(value) : value,
   );

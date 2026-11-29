@@ -46,6 +46,14 @@ export type PublicAnnouncementListItem = Prisma.AnnouncementGetPayload<{
 }>;
 
 const ALLOWED_SORT_FIELDS = ['createdAt', 'title'] as const;
+type SortField = (typeof ALLOWED_SORT_FIELDS)[number];
+
+function isSortField(value: unknown): value is SortField {
+  return (
+    typeof value === 'string' &&
+    (ALLOWED_SORT_FIELDS as readonly string[]).includes(value)
+  );
+}
 const MAX_SLUG_ATTEMPTS = 5;
 
 function isUniqueViolation(error: unknown): boolean {
@@ -88,9 +96,11 @@ export class AnnouncementsService {
       );
   }
 
-  private buildOrderBy(query: PaginationQueryDto) {
-    const sortBy = ALLOWED_SORT_FIELDS.includes(query.sortBy as any)
-      ? (query.sortBy as string)
+  private buildOrderBy(
+    query: PaginationQueryDto,
+  ): Prisma.AnnouncementOrderByWithRelationInput {
+    const sortBy: SortField = isSortField(query.sortBy)
+      ? query.sortBy
       : 'createdAt';
     return { [sortBy]: query.order ?? 'desc' };
   }
@@ -205,7 +215,7 @@ export class AnnouncementsService {
         ? { imageUrl: null }
         : {};
 
-    let updated;
+    let updated: Announcement;
     try {
       // Slug não muda ao editar o título (URLs públicas estáveis, RNF014)
       updated = await this.prismaService.announcement.update({

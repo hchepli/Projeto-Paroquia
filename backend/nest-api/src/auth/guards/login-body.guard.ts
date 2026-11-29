@@ -15,8 +15,8 @@ import { LoginDto } from '../dto/login.dto';
 @Injectable()
 export class LoginBodyGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context.switchToHttp().getRequest();
-    const dto = plainToInstance(LoginDto, req.body);
+    const req = context.switchToHttp().getRequest<{ body?: unknown }>();
+    const dto = plainToInstance(LoginDto, req.body as Record<string, unknown>);
     const errors = await validate(dto);
 
     if (errors.length > 0) {

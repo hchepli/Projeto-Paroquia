@@ -69,7 +69,7 @@ describe('AuditLogsService', () => {
   it('findAll: monta filtros e usa o mesmo where no count', async () => {
     await service.findAll({
       entity: 'Mass',
-      action: 'UPDATE' as any,
+      action: 'UPDATE',
       userId: 'u1',
       startDate: '2026-10-01T00:00:00.000Z',
       endDate: '2026-10-31T23:59:59.999Z',

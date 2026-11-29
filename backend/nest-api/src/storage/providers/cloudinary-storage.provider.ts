@@ -25,9 +25,12 @@ export class CloudinaryStorageProvider implements StorageProvider {
         { public_id: publicId, resource_type: 'image', overwrite: false },
         (error, result) => {
           if (error || !result) {
+            // O SDK rejeita com um objeto, não com Error: embrulhar.
             return reject(
-              error ??
-                new Error('Upload para o Cloudinary falhou sem detalhes.'),
+              new Error(
+                error?.message ??
+                  'Upload para o Cloudinary falhou sem detalhes.',
+              ),
             );
           }
           resolve(result.secure_url);
@@ -47,10 +50,10 @@ export class CloudinaryStorageProvider implements StorageProvider {
     }
 
     const publicId = this.extractPublicId(url);
-    const response = await cloudinary.uploader.destroy(publicId, {
+    const response = (await cloudinary.uploader.destroy(publicId, {
       resource_type: 'image',
       invalidate: true,
-    });
+    })) as { result?: string } | undefined;
 
     // destroy() NÃO lança em "not found": é preciso checar o resultado.
     if (response?.result === 'ok') return;

@@ -1,0 +1,206 @@
+# ============================================================
+# Sistema Paroquial - CI
+# PR  -> valida back/admin e constrói as imagens (amd64 + arm64), sem publicar.
+# main -> idem + publica imagens multi-arch no GHCR (tags: main e sha-<commit>).
+# O deploy na VPS é outro workflow (depois do Bloco 4).
+# ============================================================
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  REGISTRY: ghcr.io/hchepli
+  PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+jobs:
+  # ----------------------------------------------------------
+  # O que mudou? (só roda o job do projeto alterado)
+  # ----------------------------------------------------------
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      back: ${{ steps.filter.outputs.back }}
+      admin: ${{ steps.filter.outputs.admin }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            back:
+              - 'backend/nest-api/**'
+              - '.github/workflows/ci.yml'
+            admin:
+              - 'frontend/next-admin/**'
+              - '.github/workflows/ci.yml'
+
+  # ----------------------------------------------------------
+  # Back: lint, testes, build
+  # ----------------------------------------------------------
+  back:
+    needs: changes
+    if: needs.changes.outputs.back == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend/nest-api
+    env:
+      # Só para o prisma generate/config carregar. Nenhum banco é acessado.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/nest-api/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint:ci
+      - run: npm test -- --ci
+      - run: npm run build
+
+  # ----------------------------------------------------------
+  # Admin: lint, testes, build
+  # ----------------------------------------------------------
+  admin:
+    needs: changes
+    if: needs.changes.outputs.admin == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend/next-admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/next-admin/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx vitest run
+      - run: npm run build
+
+  # ----------------------------------------------------------
+  # Imagens: cada arquitetura no seu runner nativo.
+  # Na main publica por digest; o job "manifest" junta as duas.
+  # ----------------------------------------------------------
+  images:
+    needs: [changes, back, admin]
+    # roda se algo mudou e nenhum job anterior falhou (pular != falhar)
+    if: >-
+      always() && !failure() && !cancelled() &&
+      (needs.changes.outputs.back == 'true' || needs.changes.outputs.admin == 'true')
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+          - { name: amd64, runner: ubuntu-24.04 }
+          - { name: arm64, runner: ubuntu-24.04-arm }
+        image:
+          - { name: paroquia-api,      context: backend/nest-api,    target: runtime }
+          - { name: paroquia-migrator, context: backend/nest-api,    target: migrator }
+          - { name: paroquia-admin,    context: frontend/next-admin, target: '' }
+    runs-on: ${{ matrix.arch.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+
+      - if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.image.context }}
+          target: ${{ matrix.image.target }}
+          platforms: linux/${{ matrix.arch.name }}
+          build-args: |
+            IMAGE_HOSTS=${{ vars.IMAGE_HOSTS || 'res.cloudinary.com' }}
+          cache-from: type=gha,scope=${{ matrix.image.name }}-${{ matrix.arch.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}-${{ matrix.arch.name }}
+          outputs: >-
+            ${{ env.PUBLISH == 'true'
+              && format('type=image,name={0}/{1},push-by-digest=true,name-canonical=true,push=true', env.REGISTRY, matrix.image.name)
+              || 'type=cacheonly' }}
+
+      - if: env.PUBLISH == 'true'
+        name: Guardar digest
+        run: |
+          mkdir -p /tmp/digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+
+      - if: env.PUBLISH == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.image.name }}-${{ matrix.arch.name }}
+          path: /tmp/digests/*
+          retention-days: 1
+
+  # ----------------------------------------------------------
+  # Junta amd64 + arm64 numa tag só (só na main).
+  # ----------------------------------------------------------
+  manifest:
+    needs: images
+    if: >-
+      always() && needs.images.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        image: [paroquia-api, paroquia-migrator, paroquia-admin]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digests-${{ matrix.image }}-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ matrix.image }}
+          tags: |
+            type=raw,value=main
+            type=sha,prefix=sha-,format=short
+
+      - name: Criar manifest multi-arch
+        working-directory: /tmp/digests
+        run: |
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf '${{ env.REGISTRY }}/${{ matrix.image }}@sha256:%s ' *)
+
+      - name: Conferir arquiteturas
+        run: docker buildx imagetools inspect ${{ env.REGISTRY }}/${{ matrix.image }}:main

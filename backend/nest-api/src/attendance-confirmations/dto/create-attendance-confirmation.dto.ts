@@ -17,7 +17,7 @@ export class CreateAttendanceConfirmationDto {
     example: 'João da Silva',
     maxLength: 150,
   })
-  @Transform(({ value }) =>
+  @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value,
   )
   @IsString()
