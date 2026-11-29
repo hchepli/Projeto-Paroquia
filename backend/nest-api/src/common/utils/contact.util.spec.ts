@@ -23,7 +23,7 @@ describe('contact.util', () => {
     it.each([['a@b.com'], ['47999990000'], ['4733334444']])(
       'aceita %s',
       (v) => {
-        expect(isValidContact(v)).toBe(false);
+        expect(isValidContact(v)).toBe(true);
       },
     );
     it.each([['abc'], ['123'], ['479999900001234'], ['a@'], ['']])(
