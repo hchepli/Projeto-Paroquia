@@ -78,12 +78,14 @@ export class AnnouncementsService {
 
   // Apaga do storage sem derrubar a request; se falhar, loga para limpeza manual.
   private async discardImage(url: string, announcementId?: number) {
-    await this.storageService.deleteFile(url).catch((e) =>
-      this.logger.error(
-        `ORPHAN_FILE announcement=${announcementId ?? '-'} url=${url}`,
-        e instanceof Error ? e.stack : String(e),
-      ),
-    );
+    await this.storageService
+      .deleteFile(url)
+      .catch((e) =>
+        this.logger.error(
+          `ORPHAN_FILE announcement=${announcementId ?? '-'} url=${url}`,
+          e instanceof Error ? e.stack : String(e),
+        ),
+      );
   }
 
   private buildOrderBy(query: PaginationQueryDto) {

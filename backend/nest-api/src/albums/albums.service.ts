@@ -62,7 +62,9 @@ export class AlbumsService {
     // Slug explícito: conflito é erro do usuário (409)
     if (slug) {
       try {
-        return await this.prismaService.album.create({ data: { ...rest, slug } });
+        return await this.prismaService.album.create({
+          data: { ...rest, slug },
+        });
       } catch (error) {
         if (isUniqueViolation(error)) {
           throw new ConflictException('Já existe um álbum com esse slug');
@@ -134,7 +136,9 @@ export class AlbumsService {
       select: { id: true, url: true },
     });
 
-    const deletedAlbum = await this.prismaService.album.delete({ where: { id } });
+    const deletedAlbum = await this.prismaService.album.delete({
+      where: { id },
+    });
 
     await Promise.all(
       photos.map((photo) =>

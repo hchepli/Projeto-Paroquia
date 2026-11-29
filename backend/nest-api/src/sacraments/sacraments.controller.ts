@@ -61,7 +61,10 @@ export class SacramentsController {
   @Auditable('Sacrament')
   @Roles('Admin Geral', 'Secretaria')
   @Patch(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateSacramentDto) {
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateSacramentDto,
+  ) {
     return this.sacramentsService.update(id, dto);
   }
 

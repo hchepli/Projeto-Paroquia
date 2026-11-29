@@ -169,7 +169,11 @@ describe('AuditInterceptor', () => {
     await expect(
       lastValueFrom(
         await interceptor.intercept(
-          makeContext({ method: 'POST', user: { userId: 'admin' }, params: {} }),
+          makeContext({
+            method: 'POST',
+            user: { userId: 'admin' },
+            params: {},
+          }),
           failing,
         ),
       ),
@@ -218,13 +222,18 @@ describe('AuditInterceptor', () => {
 
   it('sem entityId resolvível (sem id, sem fallback): não loga', async () => {
     setEntity('Sacrament');
-    await run({ method: 'PATCH', user: { userId: 'admin' }, params: {} }, [{ id: 1 }]);
+    await run({ method: 'PATCH', user: { userId: 'admin' }, params: {} }, [
+      { id: 1 },
+    ]);
     expect(auditLogs.create).not.toHaveBeenCalled();
   });
 
   it('trunca entityId em 36 caracteres (VarChar(36))', async () => {
     setMeta('Sacrament', { entityId: 'x'.repeat(50) });
-    await run({ method: 'POST', user: { userId: 'admin' }, params: {} }, { id: 1 });
+    await run(
+      { method: 'POST', user: { userId: 'admin' }, params: {} },
+      { id: 1 },
+    );
     expect(auditLogs.create.mock.calls[0][0].entityId).toHaveLength(36);
   });
 

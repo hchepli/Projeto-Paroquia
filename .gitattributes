@@ -1,0 +1,13 @@
+# Repositório sempre em LF (Linux/CI), independente do Windows.
+* text=auto eol=lf
+
+# Binários: nunca converter
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.ico  binary
+*.woff binary
+*.woff2 binary
+*.ttf  binary
+*.pdf  binary

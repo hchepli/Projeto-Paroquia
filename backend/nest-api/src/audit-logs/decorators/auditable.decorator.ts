@@ -11,8 +11,7 @@ export interface AuditEntityIdContext {
 
 /** Valor fixo ou resolvedor por request. O resultado é truncado em 36 chars (VarChar(36)). */
 export type AuditEntityIdResolver =
-  | string
-  | ((ctx: AuditEntityIdContext) => string | number | undefined);
+  string | ((ctx: AuditEntityIdContext) => string | number | undefined);
 
 export interface AuditableOptions {
   /** Força a ação (ex: POST em sub-rota que, semanticamente, é UPDATE da entidade). */

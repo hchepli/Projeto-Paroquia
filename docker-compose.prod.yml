@@ -47,7 +47,7 @@ services:
     build:
       context: ./backend/nest-api
       target: migrator
-    image: paroquia-migrator:${IMAGE_TAG:-latest}
+    image: ghcr.io/hchepli/paroquia-migrator:${IMAGE_TAG:-main}
     profiles: [tools]
     environment:
       NODE_ENV: production
@@ -67,7 +67,7 @@ services:
     build:
       context: ./backend/nest-api
       target: runtime
-    image: paroquia-api:${IMAGE_TAG:-latest}
+    image: ghcr.io/hchepli/paroquia-api:${IMAGE_TAG:-main}
     restart: unless-stopped
     env_file: .env.prod
     environment:
@@ -93,7 +93,7 @@ services:
       context: ./frontend/next-admin
       args:
         IMAGE_HOSTS: ${IMAGE_HOSTS:-res.cloudinary.com}
-    image: paroquia-admin:${IMAGE_TAG:-latest}
+    image: ghcr.io/hchepli/paroquia-admin:${IMAGE_TAG:-main}
     restart: unless-stopped
     environment:
       NEST_API_URL: http://api:3000

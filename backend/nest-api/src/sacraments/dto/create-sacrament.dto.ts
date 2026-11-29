@@ -54,7 +54,9 @@ export class CreateSacramentDto {
   })
   slug?: string;
 
-  @ApiProperty({ example: 'O Batismo é o primeiro sacramento de iniciação cristã.' })
+  @ApiProperty({
+    example: 'O Batismo é o primeiro sacramento de iniciação cristã.',
+  })
   @Transform(trim)
   @IsString()
   @IsNotEmpty()

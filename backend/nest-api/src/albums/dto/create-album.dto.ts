@@ -9,14 +9,19 @@ import {
 } from 'class-validator';
 
 export class CreateAlbumDto {
-  @ApiProperty({ description: 'Título do Álbum', example: 'Festa Junina 2026', maxLength: 150 })
+  @ApiProperty({
+    description: 'Título do Álbum',
+    example: 'Festa Junina 2026',
+    maxLength: 150,
+  })
   @IsString()
   @IsNotEmpty()
   @MaxLength(150)
   title!: string;
 
   @ApiPropertyOptional({
-    description: 'Slug (opcional). Se omitido, é gerado do título com sufixo -2, -3... se já existir.',
+    description:
+      'Slug (opcional). Se omitido, é gerado do título com sufixo -2, -3... se já existir.',
     example: 'festa-junina-2026',
     maxLength: 150,
   })
@@ -33,7 +38,10 @@ export class CreateAlbumDto {
   @IsOptional()
   description?: string;
 
-  @ApiPropertyOptional({ description: 'Evento vinculado (RN003 — álbum pode ser avulso)', example: 1 })
+  @ApiPropertyOptional({
+    description: 'Evento vinculado (RN003 — álbum pode ser avulso)',
+    example: 1,
+  })
   @IsInt()
   @IsOptional()
   eventId?: number;

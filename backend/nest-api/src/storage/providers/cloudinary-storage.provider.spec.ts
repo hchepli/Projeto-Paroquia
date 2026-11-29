@@ -65,7 +65,9 @@ describe('CloudinaryStorageProvider', () => {
       });
 
       expect(url).toBe(`${base}/v1/albums/1/id1.jpg`);
-      expect(uploader.upload_stream.mock.calls[0][0].public_id).toBe('albums/1/id1');
+      expect(uploader.upload_stream.mock.calls[0][0].public_id).toBe(
+        'albums/1/id1',
+      );
     });
 
     it('rejeita se o Cloudinary devolver erro', async () => {
@@ -105,7 +107,9 @@ describe('CloudinaryStorageProvider', () => {
 
     it('URL de outro cloud -> lança e NÃO chama destroy', async () => {
       await expect(
-        provider.deleteByUrl('https://res.cloudinary.com/outro/image/upload/v1/a/b.jpg'),
+        provider.deleteByUrl(
+          'https://res.cloudinary.com/outro/image/upload/v1/a/b.jpg',
+        ),
       ).rejects.toThrow();
       expect(uploader.destroy).not.toHaveBeenCalled();
     });

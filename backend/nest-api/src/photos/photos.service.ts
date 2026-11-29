@@ -72,12 +72,14 @@ export class PhotosService {
     } catch (error) {
       // Falhou no banco → desfaz o upload (sem órfão). Se a compensação
       // também falhar, loga a URL para limpeza manual.
-      await this.storageService.deleteFile(url).catch((e) =>
-        this.logger.error(
-          `ORPHAN_FILE album=${input.albumId} url=${url}`,
-          e instanceof Error ? e.stack : String(e),
-        ),
-      );
+      await this.storageService
+        .deleteFile(url)
+        .catch((e) =>
+          this.logger.error(
+            `ORPHAN_FILE album=${input.albumId} url=${url}`,
+            e instanceof Error ? e.stack : String(e),
+          ),
+        );
 
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -136,7 +138,10 @@ export class PhotosService {
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         });
         if (next) {
-          await tx.photo.update({ where: { id: next.id }, data: { isCover: true } });
+          await tx.photo.update({
+            where: { id: next.id },
+            data: { isCover: true },
+          });
         }
       }
       return removed;

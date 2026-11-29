@@ -1,9 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsInt } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsInt,
+} from 'class-validator';
 
 export class ReorderSacramentsDto {
   @ApiProperty({
-    description: 'IDs de TODOS os sacramentos na nova ordem (posição 0 = primeiro).',
+    description:
+      'IDs de TODOS os sacramentos na nova ordem (posição 0 = primeiro).',
     example: [3, 1, 2],
     type: [Number],
   })

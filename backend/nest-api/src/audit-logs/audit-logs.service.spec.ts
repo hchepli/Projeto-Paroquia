@@ -51,7 +51,12 @@ describe('AuditLogsService', () => {
     expect(arg.select.previousData).toBeUndefined();
     expect(arg.select.newData).toBeUndefined();
     expect(arg.where).toEqual({});
-    expect(result).toEqual({ data: [{ id: 'l1' }], total: 1, page: 1, limit: 20 });
+    expect(result).toEqual({
+      data: [{ id: 'l1' }],
+      total: 1,
+      page: 1,
+      limit: 20,
+    });
   });
 
   it('findAll: calcula skip pela página', async () => {
@@ -81,13 +86,18 @@ describe('AuditLogsService', () => {
   });
 
   it('findOne: devolve o log completo', async () => {
-    prisma.auditLog.findUnique.mockResolvedValue({ id: 'l1', previousData: {} });
+    prisma.auditLog.findUnique.mockResolvedValue({
+      id: 'l1',
+      previousData: {},
+    });
     await expect(service.findOne('l1')).resolves.toMatchObject({ id: 'l1' });
   });
 
   it('findOne: 404 quando não existe', async () => {
     prisma.auditLog.findUnique.mockResolvedValue(null);
-    await expect(service.findOne('x')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.findOne('x')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
   it('é append-only: não expõe update nem remove', () => {

@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { SacramentsService } from './sacraments.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
@@ -32,10 +36,15 @@ describe('SacramentsService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
     (generateSlug as jest.Mock).mockReturnValue('slug-gerado');
-    prismaMock.sacrament.aggregate.mockResolvedValue({ _max: { displayOrder: null } });
+    prismaMock.sacrament.aggregate.mockResolvedValue({
+      _max: { displayOrder: null },
+    });
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [SacramentsService, { provide: PrismaService, useValue: prismaMock }],
+      providers: [
+        SacramentsService,
+        { provide: PrismaService, useValue: prismaMock },
+      ],
     }).compile();
     service = module.get(SacramentsService);
   });
@@ -43,11 +52,20 @@ describe('SacramentsService', () => {
   describe('create', () => {
     it('usa o slug informado quando enviado', async () => {
       prismaMock.sacrament.create.mockResolvedValue({ id: 1 });
-      await service.create({ name: 'Batismo', slug: 'batismo-custom', description: 'desc' });
+      await service.create({
+        name: 'Batismo',
+        slug: 'batismo-custom',
+        description: 'desc',
+      });
 
       expect(generateSlug).not.toHaveBeenCalled();
       expect(prismaMock.sacrament.create).toHaveBeenCalledWith({
-        data: { name: 'Batismo', description: 'desc', slug: 'batismo-custom', displayOrder: 0 },
+        data: {
+          name: 'Batismo',
+          description: 'desc',
+          slug: 'batismo-custom',
+          displayOrder: 0,
+        },
       });
     });
 
@@ -57,30 +75,49 @@ describe('SacramentsService', () => {
 
       expect(generateSlug).toHaveBeenCalledWith('Batismo');
       expect(prismaMock.sacrament.create).toHaveBeenCalledWith({
-        data: { name: 'Batismo', description: 'desc', slug: 'slug-gerado', displayOrder: 0 },
+        data: {
+          name: 'Batismo',
+          description: 'desc',
+          slug: 'slug-gerado',
+          displayOrder: 0,
+        },
       });
     });
 
     it('slug vazio cai no fallback gerado', async () => {
       prismaMock.sacrament.create.mockResolvedValue({ id: 1 });
-      await service.create({ name: 'Batismo', slug: '  ', description: 'desc' });
+      await service.create({
+        name: 'Batismo',
+        slug: '  ',
+        description: 'desc',
+      });
       expect(generateSlug).toHaveBeenCalledWith('Batismo');
     });
 
     it('sem displayOrder, vai para o final da lista (max + 1)', async () => {
-      prismaMock.sacrament.aggregate.mockResolvedValue({ _max: { displayOrder: 4 } });
+      prismaMock.sacrament.aggregate.mockResolvedValue({
+        _max: { displayOrder: 4 },
+      });
       prismaMock.sacrament.create.mockResolvedValue({ id: 1 });
       await service.create({ name: 'Crisma', description: 'desc' });
 
-      expect(prismaMock.sacrament.create.mock.calls[0][0].data.displayOrder).toBe(5);
+      expect(
+        prismaMock.sacrament.create.mock.calls[0][0].data.displayOrder,
+      ).toBe(5);
     });
 
     it('respeita displayOrder informado (não consulta o máximo)', async () => {
       prismaMock.sacrament.create.mockResolvedValue({ id: 1 });
-      await service.create({ name: 'Crisma', description: 'desc', displayOrder: 2 });
+      await service.create({
+        name: 'Crisma',
+        description: 'desc',
+        displayOrder: 2,
+      });
 
       expect(prismaMock.sacrament.aggregate).not.toHaveBeenCalled();
-      expect(prismaMock.sacrament.create.mock.calls[0][0].data.displayOrder).toBe(2);
+      expect(
+        prismaMock.sacrament.create.mock.calls[0][0].data.displayOrder,
+      ).toBe(2);
     });
 
     it('converte faq (classe) em objetos simples { question, answer }', async () => {
@@ -98,15 +135,17 @@ describe('SacramentsService', () => {
 
     it('converte P2002 (slug duplicado) em ConflictException', async () => {
       prismaMock.sacrament.create.mockRejectedValue(p2002());
-      await expect(service.create({ name: 'Batismo', description: 'desc' })).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      await expect(
+        service.create({ name: 'Batismo', description: 'desc' }),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
 
     it('repropaga erros desconhecidos sem converter', async () => {
       const boom = new Error('db fora do ar');
       prismaMock.sacrament.create.mockRejectedValue(boom);
-      await expect(service.create({ name: 'Batismo', description: 'desc' })).rejects.toBe(boom);
+      await expect(
+        service.create({ name: 'Batismo', description: 'desc' }),
+      ).rejects.toBe(boom);
     });
   });
 
@@ -134,18 +173,27 @@ describe('SacramentsService', () => {
 
     it('findOne lança NotFoundException quando não existe', async () => {
       prismaMock.sacrament.findUnique.mockResolvedValue(null);
-      await expect(service.findOne(99)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.findOne(99)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
 
     it('findBySlug busca por slug', async () => {
-      prismaMock.sacrament.findUnique.mockResolvedValue({ id: 1, slug: 'batismo' });
+      prismaMock.sacrament.findUnique.mockResolvedValue({
+        id: 1,
+        slug: 'batismo',
+      });
       await service.findBySlug('batismo');
-      expect(prismaMock.sacrament.findUnique).toHaveBeenCalledWith({ where: { slug: 'batismo' } });
+      expect(prismaMock.sacrament.findUnique).toHaveBeenCalledWith({
+        where: { slug: 'batismo' },
+      });
     });
 
     it('findBySlug lança NotFoundException quando não existe', async () => {
       prismaMock.sacrament.findUnique.mockResolvedValue(null);
-      await expect(service.findBySlug('nada')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.findBySlug('nada')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
   });
 
@@ -163,16 +211,18 @@ describe('SacramentsService', () => {
 
     it('não chama update se não existe', async () => {
       prismaMock.sacrament.findUnique.mockResolvedValue(null);
-      await expect(service.update(99, { name: 'X' })).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.update(99, { name: 'X' })).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
       expect(prismaMock.sacrament.update).not.toHaveBeenCalled();
     });
 
     it('converte P2002 em ConflictException', async () => {
       prismaMock.sacrament.findUnique.mockResolvedValue({ id: 1 });
       prismaMock.sacrament.update.mockRejectedValue(p2002());
-      await expect(service.update(1, { slug: 'ja-existe' })).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      await expect(
+        service.update(1, { slug: 'ja-existe' }),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
   });
 
@@ -181,12 +231,16 @@ describe('SacramentsService', () => {
       prismaMock.sacrament.findUnique.mockResolvedValue({ id: 1 });
       prismaMock.sacrament.delete.mockResolvedValue({ id: 1 });
       await service.remove(1);
-      expect(prismaMock.sacrament.delete).toHaveBeenCalledWith({ where: { id: 1 } });
+      expect(prismaMock.sacrament.delete).toHaveBeenCalledWith({
+        where: { id: 1 },
+      });
     });
 
     it('lança NotFoundException e não deleta se não existe', async () => {
       prismaMock.sacrament.findUnique.mockResolvedValue(null);
-      await expect(service.remove(99)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.remove(99)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
       expect(prismaMock.sacrament.delete).not.toHaveBeenCalled();
     });
   });
@@ -195,7 +249,11 @@ describe('SacramentsService', () => {
     it('grava displayOrder = posição, dentro de uma transaction, e devolve a lista', async () => {
       prismaMock.sacrament.count.mockResolvedValue(3);
       prismaMock.$transaction.mockResolvedValue([]);
-      prismaMock.sacrament.findMany.mockResolvedValue([{ id: 3 }, { id: 1 }, { id: 2 }]);
+      prismaMock.sacrament.findMany.mockResolvedValue([
+        { id: 3 },
+        { id: 1 },
+        { id: 2 },
+      ]);
 
       const result = await service.reorder([3, 1, 2]);
 
@@ -213,13 +271,17 @@ describe('SacramentsService', () => {
     });
 
     it('rejeita ids repetidos', async () => {
-      await expect(service.reorder([1, 1])).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.reorder([1, 1])).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
       expect(prismaMock.$transaction).not.toHaveBeenCalled();
     });
 
     it('rejeita se algum id não existe', async () => {
       prismaMock.sacrament.count.mockResolvedValue(1);
-      await expect(service.reorder([1, 2])).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.reorder([1, 2])).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
       expect(prismaMock.$transaction).not.toHaveBeenCalled();
     });
   });

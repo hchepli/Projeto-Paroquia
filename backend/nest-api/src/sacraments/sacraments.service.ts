@@ -10,7 +10,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
 import { generateSlug } from '../common/utils/slug.util';
 
-const SLUG_CONFLICT = 'Já existe um sacramento com esse slug. Altere o nome ou informe outro slug.';
+const SLUG_CONFLICT =
+  'Já existe um sacramento com esse slug. Altere o nome ou informe outro slug.';
 
 @Injectable()
 export class SacramentsService {
@@ -49,13 +50,17 @@ export class SacramentsService {
   }
 
   async findOne(id: number) {
-    const sacrament = await this.prismaService.sacrament.findUnique({ where: { id } });
+    const sacrament = await this.prismaService.sacrament.findUnique({
+      where: { id },
+    });
     if (!sacrament) throw new NotFoundException('Sacramento não encontrado');
     return sacrament;
   }
 
   async findBySlug(slug: string) {
-    const sacrament = await this.prismaService.sacrament.findUnique({ where: { slug } });
+    const sacrament = await this.prismaService.sacrament.findUnique({
+      where: { slug },
+    });
     if (!sacrament) throw new NotFoundException('Sacramento não encontrado');
     return sacrament;
   }
@@ -86,14 +91,19 @@ export class SacramentsService {
     if (new Set(ids).size !== ids.length) {
       throw new BadRequestException('A lista de ids contém repetidos');
     }
-    const found = await this.prismaService.sacrament.count({ where: { id: { in: ids } } });
+    const found = await this.prismaService.sacrament.count({
+      where: { id: { in: ids } },
+    });
     if (found !== ids.length) {
       throw new NotFoundException('Algum sacramento da lista não existe mais');
     }
 
     await this.prismaService.$transaction(
       ids.map((id, index) =>
-        this.prismaService.sacrament.update({ where: { id }, data: { displayOrder: index } }),
+        this.prismaService.sacrament.update({
+          where: { id },
+          data: { displayOrder: index },
+        }),
       ),
     );
     return this.findAll();
@@ -124,7 +134,10 @@ export class SacramentsService {
 
   // O único UNIQUE da tabela é o slug (name NÃO é único).
   private rethrowConflict(error: unknown): never {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
       throw new ConflictException(SLUG_CONFLICT);
     }
     throw error;

@@ -63,7 +63,8 @@ export function sanitize(value: any): any {
 }
 
 function pickLabel(data: any): string | undefined {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return undefined;
+  if (!data || typeof data !== 'object' || Array.isArray(data))
+    return undefined;
   for (const key of LABEL_KEYS) {
     const v = data[key];
     if (typeof v === 'string' && v.trim()) return v.trim().slice(0, 120);

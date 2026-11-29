@@ -107,7 +107,7 @@ export class MassTemplatesService {
    * (Mass removida + skip gravado, atômicos) cair no meio, nunca enxergamos
    * "sem Mass e sem Skip" ao mesmo tempo.
    */
- async ensureGenerated(
+  async ensureGenerated(
     untilDate: Date,
     now: Date = new Date(),
   ): Promise<void> {

@@ -1,9 +1,5 @@
 import { Test } from '@nestjs/testing';
-import {
-  BadRequestException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { PhotosService } from './photos.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
@@ -54,7 +50,10 @@ describe('PhotosService', () => {
     prisma.album.findUnique.mockResolvedValue({ id: 1 });
     storage.uploadFile.mockResolvedValue('https://cdn/albums/1/x.jpg');
     storage.deleteFile.mockResolvedValue(undefined);
-    tx.photo.create.mockImplementation(({ data }: any) => ({ id: 10, ...data }));
+    tx.photo.create.mockImplementation(({ data }: any) => ({
+      id: 10,
+      ...data,
+    }));
   });
 
   describe('create', () => {
@@ -107,14 +106,22 @@ describe('PhotosService', () => {
 
   describe('update', () => {
     it('400 ao tentar desmarcar capa', async () => {
-      prisma.photo.findUnique.mockResolvedValue({ id: 1, albumId: 1, isCover: true });
+      prisma.photo.findUnique.mockResolvedValue({
+        id: 1,
+        albumId: 1,
+        isCover: true,
+      });
       await expect(service.update(1, { isCover: false })).rejects.toThrow(
         BadRequestException,
       );
     });
 
     it('troca a capa desmarcando a anterior', async () => {
-      prisma.photo.findUnique.mockResolvedValue({ id: 2, albumId: 1, isCover: false });
+      prisma.photo.findUnique.mockResolvedValue({
+        id: 2,
+        albumId: 1,
+        isCover: false,
+      });
       tx.photo.update.mockResolvedValue({ id: 2, isCover: true });
       await service.update(2, { isCover: true });
       expect(tx.photo.updateMany).toHaveBeenCalled();
@@ -126,7 +133,12 @@ describe('PhotosService', () => {
   });
 
   describe('remove', () => {
-    const cover = { id: 1, albumId: 1, url: 'https://cdn/u.jpg', isCover: true };
+    const cover = {
+      id: 1,
+      albumId: 1,
+      url: 'https://cdn/u.jpg',
+      isCover: true,
+    };
 
     it('promove a foto mais antiga quando remove a capa', async () => {
       prisma.photo.findUnique.mockResolvedValue(cover);

@@ -11,7 +11,12 @@ describe('AuditLogsController', () => {
   });
 
   it('findAll repassa a query ao service', async () => {
-    service.findAll.mockResolvedValue({ data: [], total: 0, page: 1, limit: 10 });
+    service.findAll.mockResolvedValue({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 10,
+    });
     await controller.findAll({ limit: 10 } as any);
     expect(service.findAll).toHaveBeenCalledWith({ limit: 10 });
   });

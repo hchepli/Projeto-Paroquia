@@ -47,7 +47,10 @@ describe('AlbumsService', () => {
     }).compile();
     service = mod.get(AlbumsService);
 
-    prisma.album.create.mockImplementation(({ data }: any) => ({ id: 1, ...data }));
+    prisma.album.create.mockImplementation(({ data }: any) => ({
+      id: 1,
+      ...data,
+    }));
   });
 
   describe('create / slug', () => {
@@ -77,16 +80,16 @@ describe('AlbumsService', () => {
 
     it('slug explícito duplicado dá 409', async () => {
       prisma.album.create.mockRejectedValue(p2002());
-      await expect(
-        service.create({ title: 'X', slug: 'x' }),
-      ).rejects.toThrow(ConflictException);
+      await expect(service.create({ title: 'X', slug: 'x' })).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('400 se o evento informado não existe (RN003)', async () => {
       prisma.event.findUnique.mockResolvedValue(null);
-      await expect(
-        service.create({ title: 'X', eventId: 99 }),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.create({ title: 'X', eventId: 99 })).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 

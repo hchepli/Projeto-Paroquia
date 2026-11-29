@@ -44,7 +44,10 @@ export class CreateAnnouncementDto {
   })
   slug?: string;
 
-  @ApiProperty({ description: 'Conteúdo em texto puro (RNF006)', maxLength: 20000 })
+  @ApiProperty({
+    description: 'Conteúdo em texto puro (RNF006)',
+    maxLength: 20000,
+  })
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
@@ -57,7 +60,8 @@ export class CreateAnnouncementDto {
   status?: AnnouncementStatus;
 
   @ApiPropertyOptional({
-    description: 'Categoria do tipo ANNOUNCEMENT. null (ou vazio no multipart) limpa no PATCH.',
+    description:
+      'Categoria do tipo ANNOUNCEMENT. null (ou vazio no multipart) limpa no PATCH.',
     nullable: true,
   })
   @Transform(toNullableInt)

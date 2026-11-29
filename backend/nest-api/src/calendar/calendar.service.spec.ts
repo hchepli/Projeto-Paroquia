@@ -17,7 +17,9 @@ describe('CalendarService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
-    warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    warnSpy = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
 
     prisma = {
       mass: { findMany: jest.fn().mockResolvedValue([]) },
@@ -72,7 +74,11 @@ describe('CalendarService', () => {
 
     const r = await service.findAll(RANGE);
 
-    expect(r.map((i) => `${i.type}:${i.id}`)).toEqual(['mass:2', 'event:7', 'mass:1']);
+    expect(r.map((i) => `${i.type}:${i.id}`)).toEqual([
+      'mass:2',
+      'event:7',
+      'mass:1',
+    ]);
     expect(r[1]).toEqual({
       id: 7,
       title: 'Festa',

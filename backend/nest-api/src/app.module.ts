@@ -41,7 +41,7 @@ import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter'
       validationOptions: envValidationOptions,
     }),
     PrismaModule,
-    HealthModule, 
+    HealthModule,
     AuthModule,
     UsersModule,
     RolesModule,

@@ -76,7 +76,9 @@ describe('AnnouncementsService', () => {
 
     it('findOne de rascunho/inexistente -> 404', async () => {
       prisma.announcement.findFirst.mockResolvedValue(null);
-      await expect(service.findOne(1)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.findOne(1)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
       expect(prisma.announcement.findFirst.mock.calls[0][0].where).toEqual({
         id: 1,
         status: 'PUBLISHED',
@@ -207,7 +209,9 @@ describe('AnnouncementsService', () => {
       await service.create({ title: 'Aviso', content: 'x' }, 'u');
 
       expect(storage.uploadFile).not.toHaveBeenCalled();
-      expect(prisma.announcement.create.mock.calls[0][0].data.imageUrl).toBeNull();
+      expect(
+        prisma.announcement.create.mock.calls[0][0].data.imageUrl,
+      ).toBeNull();
     });
 
     it('imagem inválida (400 do storage) -> nada é gravado no banco', async () => {
@@ -294,7 +298,10 @@ describe('AnnouncementsService', () => {
     const NEW = 'https://cdn/announcements/new.jpg';
 
     beforeEach(() => {
-      prisma.announcement.findUnique.mockResolvedValue({ id: 1, imageUrl: OLD });
+      prisma.announcement.findUnique.mockResolvedValue({
+        id: 1,
+        imageUrl: OLD,
+      });
       prisma.announcement.update.mockResolvedValue({ id: 1 });
     });
 
@@ -317,14 +324,16 @@ describe('AnnouncementsService', () => {
       });
       expect(storage.deleteFile).toHaveBeenCalledTimes(1);
       expect(storage.deleteFile).toHaveBeenCalledWith(OLD);
-      expect(prisma.announcement.update.mock.invocationCallOrder[0]).toBeLessThan(
-        storage.deleteFile.mock.invocationCallOrder[0],
-      );
+      expect(
+        prisma.announcement.update.mock.invocationCallOrder[0],
+      ).toBeLessThan(storage.deleteFile.mock.invocationCallOrder[0]);
     });
 
     it('arquivo novo vence removeImage', async () => {
       await service.update(1, { removeImage: true }, file);
-      expect(prisma.announcement.update.mock.calls[0][0].data.imageUrl).toBe(NEW);
+      expect(prisma.announcement.update.mock.calls[0][0].data.imageUrl).toBe(
+        NEW,
+      );
     });
 
     it('rollback: se o banco falha, apaga o arquivo NOVO e preserva o antigo', async () => {
@@ -349,7 +358,10 @@ describe('AnnouncementsService', () => {
     });
 
     it('removeImage sem imagem anterior não chama deleteFile', async () => {
-      prisma.announcement.findUnique.mockResolvedValue({ id: 1, imageUrl: null });
+      prisma.announcement.findUnique.mockResolvedValue({
+        id: 1,
+        imageUrl: null,
+      });
       await service.update(1, { removeImage: true });
       expect(storage.deleteFile).not.toHaveBeenCalled();
     });
@@ -357,26 +369,35 @@ describe('AnnouncementsService', () => {
 
   describe('imagem no remove', () => {
     it('apaga o registro no banco ANTES do arquivo', async () => {
-      prisma.announcement.findUnique.mockResolvedValue({ id: 1, imageUrl: 'u1' });
+      prisma.announcement.findUnique.mockResolvedValue({
+        id: 1,
+        imageUrl: 'u1',
+      });
       prisma.announcement.delete.mockResolvedValue({ id: 1 });
 
       await service.remove(1);
 
       expect(storage.deleteFile).toHaveBeenCalledWith('u1');
-      expect(prisma.announcement.delete.mock.invocationCallOrder[0]).toBeLessThan(
-        storage.deleteFile.mock.invocationCallOrder[0],
-      );
+      expect(
+        prisma.announcement.delete.mock.invocationCallOrder[0],
+      ).toBeLessThan(storage.deleteFile.mock.invocationCallOrder[0]);
     });
 
     it('sem imagem: não chama o storage', async () => {
-      prisma.announcement.findUnique.mockResolvedValue({ id: 1, imageUrl: null });
+      prisma.announcement.findUnique.mockResolvedValue({
+        id: 1,
+        imageUrl: null,
+      });
       prisma.announcement.delete.mockResolvedValue({ id: 1 });
       await service.remove(1);
       expect(storage.deleteFile).not.toHaveBeenCalled();
     });
 
     it('falha no deleteFile não derruba a request e registra ORPHAN_FILE', async () => {
-      prisma.announcement.findUnique.mockResolvedValue({ id: 7, imageUrl: 'u7' });
+      prisma.announcement.findUnique.mockResolvedValue({
+        id: 7,
+        imageUrl: 'u7',
+      });
       prisma.announcement.delete.mockResolvedValue({ id: 7 });
       storage.deleteFile.mockRejectedValue(new Error('r2 off'));
 
