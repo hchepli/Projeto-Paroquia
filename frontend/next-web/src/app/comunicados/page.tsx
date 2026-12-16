@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Container from "@/components/layout/Container";
 import { HatGlasses } from "lucide-react";
 import ComunicadoHero from "@/components/ui/cards/ComunicadoHero";
@@ -25,16 +25,14 @@ export default function Comunicados() {
     // Quantos cards cabem por "página" no breakpoint atual (1 mobile, 2 sm, 3 lg, 4 xl)
     const carouselItemsPerView = useCarouselItemsPerView();
 
-    const [carouselPage, setCarouselPage] = useState(0);
+    const [requestedPage, setRequestedPage] = useState(0);
     const totalCarouselPages = carouselAnnouncements
         ? Math.ceil(carouselAnnouncements.length / carouselItemsPerView)
         : 0;
 
     // Se o breakpoint mudar (ex: resize/rotate), garante que a página atual
     // continua válida em vez de deixar o carrossel "preso"
-    useEffect(() => {
-        setCarouselPage((page) => Math.min(page, Math.max(totalCarouselPages - 1, 0)));
-    }, [totalCarouselPages]);
+    const carouselPage = Math.min(requestedPage, Math.max(totalCarouselPages - 1, 0));
 
     const visibleCarouselAnnouncements = (carouselAnnouncements ?? []).slice(
         carouselPage * carouselItemsPerView,
@@ -132,8 +130,8 @@ export default function Comunicados() {
                 </div>
 
                 <AnnouncementCarouselArrows
-                    onNext={() => canGoNextPage && setCarouselPage((p) => p + 1)}
-                    onPrevious={() => canGoPreviousPage && setCarouselPage((p) => p - 1)}
+                    onNext={() => canGoNextPage && setRequestedPage(carouselPage + 1)}
+                    onPrevious={() => canGoPreviousPage && setRequestedPage(carouselPage - 1)}
                     canGoNext={canGoNextPage}
                     canGoPrevious={canGoPreviousPage}
                 />
