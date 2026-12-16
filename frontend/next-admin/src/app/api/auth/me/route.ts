@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFetch } from '@/lib/api';
+import { logBackendFailure } from '@/lib/backend-log';
 
 const EXPIRED = { code: 'SESSION_EXPIRED', message: 'Sua sessão terminou. Entre de novo.' };
 
@@ -10,12 +11,14 @@ export async function GET(req: NextRequest) {
   let backendRes: Response;
   try {
     backendRes = await apiFetch('/auth/me', { token });
-  } catch {
+  } catch (error) {
+    await logBackendFailure('GET', '/auth/me', error);
     // Back fora do ar: NÃO deslogar por erro temporário.
     return NextResponse.json(
       { code: 'BACKEND_UNAVAILABLE', message: 'O sistema está fora do ar por um momento.' },
       { status: 503 },
     );
+
   }
 
   if (backendRes.status === 401) {

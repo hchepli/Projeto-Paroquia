@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFetch } from '@/lib/api';
 import { backendUnavailable, getToken, sessionExpired } from '@/lib/api-proxy';
+import { logBackendFailure } from '@/lib/backend-log';
 
 export async function GET(req: NextRequest) {
   const token = await getToken();
@@ -12,7 +13,8 @@ export async function GET(req: NextRequest) {
       token,
       signal: AbortSignal.timeout(30_000),
     });
-  } catch {
+  } catch (error) {
+    await logBackendFailure('GET', '/schedules/report/export', error);
     return backendUnavailable();
   }
 

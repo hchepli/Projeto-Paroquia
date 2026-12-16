@@ -1,6 +1,7 @@
 import { headers as requestHeaders } from 'next/headers';
+import { getNestApiUrl } from '@/lib/env';
 
-const BASE_URL = process.env.NEST_API_URL;
+
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const UPLOAD_TIMEOUT_MS = 60_000;
@@ -34,17 +35,14 @@ export async function forwardedHeaders(): Promise<Record<string, string>> {
 }
 
 export async function apiFetch(path: string, options: FetchOptions = {}) {
-  if (!BASE_URL) {
-    // Cai no catch dos handlers e vira 503 simples para o usuário.
-    throw new Error('NEST_API_URL não está configurada.');
-  }
+  const baseUrl = getNestApiUrl();
 
   const { token, headers, signal, ...rest } = options;
 
   // Com FormData o fetch gera o Content-Type (multipart + boundary) sozinho.
   const isFormData = typeof FormData !== 'undefined' && rest.body instanceof FormData;
 
-  return fetch(`${BASE_URL}${path}`, {
+    return fetch(`${baseUrl}${path}`, {
     ...rest,
     signal: signal ?? AbortSignal.timeout(isFormData ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
     headers: {
