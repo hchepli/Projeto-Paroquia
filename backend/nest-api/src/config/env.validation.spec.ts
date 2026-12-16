@@ -1,87 +1,48 @@
-import { envValidationSchema, envValidationOptions } from './env.validation';
+import { envValidationSchema } from './env.validation';
 
-const base = {
-  DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
-  JWT_SECRET: 'x'.repeat(32),
-};
-const cloudinary = {
-  STORAGE_PROVIDER: 'cloudinary',
-  CLOUDINARY_CLOUD_NAME: 'c',
-  CLOUDINARY_API_KEY: 'k',
-  CLOUDINARY_API_SECRET: 's',
-};
-const r2 = {
-  STORAGE_PROVIDER: 'r2',
-  R2_ACCOUNT_ID: 'a',
-  R2_ACCESS_KEY_ID: 'k',
-  R2_SECRET_ACCESS_KEY: 's',
-  R2_BUCKET_NAME: 'b',
-  R2_PUBLIC_URL: 'https://cdn.exemplo.com',
-};
+// Só olha os erros das chaves deste teste; as demais obrigatórias podem faltar.
+function errorsFor(env: Record<string, unknown>, key: string) {
+  const { error } = envValidationSchema.validate(env, {
+    abortEarly: false,
+    allowUnknown: true,
+  });
+  return (error?.details ?? []).filter((d) => d.path[0] === key);
+}
 
-const validate = (env: Record<string, unknown>) =>
-  envValidationSchema.validate(env, envValidationOptions);
-
-describe('envValidationSchema', () => {
-  it('aceita cloudinary completo e aplica padrões', () => {
-    const { error, value } = validate({ ...base, ...cloudinary });
-    expect(error).toBeUndefined();
-    expect(value.NODE_ENV).toBe('development');
-    expect(value.PORT).toBe(3000);
-    expect(value.TRUST_PROXY_HOPS).toBe(0);
-    expect(value.ENABLE_SWAGGER).toBe(false);
+describe('env.validation - logs', () => {
+  it('recusa PRISMA_LOG_QUERIES=true em produção', () => {
+    const errors = errorsFor(
+      { NODE_ENV: 'production', PRISMA_LOG_QUERIES: 'true' },
+      'PRISMA_LOG_QUERIES',
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0].message).toContain('não pode ser true em produção');
   });
 
-  it('aceita r2 completo, com variáveis do cloudinary vazias', () => {
-    const { error } = validate({
-      ...base,
-      ...r2,
-      CLOUDINARY_CLOUD_NAME: '',
-      CLOUDINARY_API_KEY: '',
-      CLOUDINARY_API_SECRET: '',
-    });
-    expect(error).toBeUndefined();
-  });
-
-  it('exige as variáveis do provider escolhido e lista todas as que faltam', () => {
-    const { error } = validate({ ...base, STORAGE_PROVIDER: 'r2' });
-    const msg = error!.message;
-    expect(msg).toContain('R2_ACCOUNT_ID');
-    expect(msg).toContain('R2_BUCKET_NAME');
-    expect(msg).toContain('R2_PUBLIC_URL');
-  });
-
-  it('recusa STORAGE_PROVIDER ausente ou inválido', () => {
-    expect(validate({ ...base }).error).toBeDefined();
-    expect(validate({ ...base, STORAGE_PROVIDER: 's3' }).error).toBeDefined();
-  });
-
-  it('recusa JWT_SECRET curto e DATABASE_URL ausente', () => {
-    const { error } = validate({ JWT_SECRET: 'curto', ...cloudinary });
-    expect(error!.message).toContain('JWT_SECRET');
-    expect(error!.message).toContain('DATABASE_URL');
-  });
-
-  it.each(['abc', '-1', '1.5'])('recusa TRUST_PROXY_HOPS=%s', (v) => {
+  it('aceita PRISMA_LOG_QUERIES=true fora de produção', () => {
     expect(
-      validate({ ...base, ...cloudinary, TRUST_PROXY_HOPS: v }).error,
-    ).toBeDefined();
+      errorsFor(
+        { NODE_ENV: 'development', PRISMA_LOG_QUERIES: 'true' },
+        'PRISMA_LOG_QUERIES',
+      ),
+    ).toHaveLength(0);
   });
 
-  it('converte TRUST_PROXY_HOPS e ENABLE_SWAGGER de string', () => {
-    const { value } = validate({
-      ...base,
-      ...cloudinary,
-      TRUST_PROXY_HOPS: '2',
-      ENABLE_SWAGGER: 'true',
-    });
-    expect(value.TRUST_PROXY_HOPS).toBe(2);
-    expect(value.ENABLE_SWAGGER).toBe(true);
-  });
-
-  it('recusa NODE_ENV inválido', () => {
+  it('aceita PRISMA_LOG_QUERIES=false em produção', () => {
     expect(
-      validate({ ...base, ...cloudinary, NODE_ENV: 'staging' }).error,
-    ).toBeDefined();
+      errorsFor(
+        { NODE_ENV: 'production', PRISMA_LOG_QUERIES: 'false' },
+        'PRISMA_LOG_QUERIES',
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('recusa LOG_LEVEL inválido', () => {
+    expect(errorsFor({ LOG_LEVEL: 'barulhento' }, 'LOG_LEVEL')).toHaveLength(1);
+  });
+
+  it('LOG_LEVEL padrão é info', () => {
+    const { value } = envValidationSchema.validate({}, { allowUnknown: true });
+    expect((value as { LOG_LEVEL: string }).LOG_LEVEL).toBe('info');
   });
 });

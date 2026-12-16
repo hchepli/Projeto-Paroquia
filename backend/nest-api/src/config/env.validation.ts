@@ -13,6 +13,23 @@ export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string()
     .valid('development', 'production', 'test')
     .default('development'),
+  // Nível do log técnico (pino). Padrão: info.
+  LOG_LEVEL: Joi.string()
+    .valid('fatal', 'error', 'warn', 'info', 'debug', 'trace')
+    .default('info'),
+
+  // SQL no log é só para dev (achar N+1). Em produção a API não sobe.
+  PRISMA_LOG_QUERIES: Joi.boolean()
+    .truthy('true')
+    .falsy('false')
+    .default(false)
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.valid(false).messages({
+        'any.only':
+          'PRISMA_LOG_QUERIES não pode ser true em produção (o SQL iria para os logs).',
+      }),
+    }),
   PORT: Joi.number().port().default(3000),
 
   // Quantos proxies confiar no X-Forwarded-For. 0 = nenhum (padrão seguro).

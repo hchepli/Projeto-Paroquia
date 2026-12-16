@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { LoggerModule } from 'nestjs-pino';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
@@ -18,20 +20,18 @@ import { AttendanceConfirmationsModule } from './attendance-confirmations/attend
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
 import { ScheduleAssignmentModule } from './schedule-assignment/schedule-assignment.module';
 import { PermissionModule } from './permission/permission.module';
-import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guards';
 import { StorageModule } from './storage/storage.module';
 import { CalendarModule } from './calendar/calendar.module';
-import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AuditInterceptor } from './audit-logs/interceptors/audit.interceptor';
 import {
   envValidationSchema,
   envValidationOptions,
 } from './config/env.validation';
 import { HealthModule } from './health/health.module';
-import { APP_FILTER } from '@nestjs/core';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
+import { buildLoggerParams } from './common/logging/logger.config';
 
 @Module({
   imports: [
@@ -39,6 +39,10 @@ import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter'
       isGlobal: true,
       validationSchema: envValidationSchema,
       validationOptions: envValidationOptions,
+    }),
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: buildLoggerParams,
     }),
     PrismaModule,
     HealthModule,
@@ -63,22 +67,10 @@ import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter'
     CalendarModule,
   ],
   providers: [
-    {
-      provide: APP_GUARD,
-      useClass: JwtAuthGuard,
-    },
-    {
-      provide: APP_GUARD,
-      useClass: RolesGuard,
-    },
-    {
-      provide: APP_INTERCEPTOR,
-      useClass: AuditInterceptor,
-    },
-    {
-      provide: APP_FILTER,
-      useClass: PrismaExceptionFilter,
-    },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+    { provide: APP_FILTER, useClass: PrismaExceptionFilter },
   ],
 })
 export class AppModule {}

@@ -1,4 +1,4 @@
-// src/common/filters/prisma-exception.filter.ts  (substitui o arquivo; só entrou P2000)
+// src/common/filters/prisma-exception.filter.ts
 import { ArgumentsHost, Catch, ExceptionFilter, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { Prisma } from '../../../generated/prisma/client';
@@ -36,8 +36,13 @@ export class PrismaExceptionFilter implements ExceptionFilter {
       },
     };
 
+    // Só código e model: nunca valores (podem ser dado pessoal).
+    const modelName = exception.meta?.modelName;
+    const model = typeof modelName === 'string' ? modelName : '-';
+
     const known = map[exception.code];
     if (known) {
+      this.logger.warn(`Prisma ${exception.code} model=${model}`);
       return res.status(known.status).json({
         statusCode: known.status,
         message: known.message,
@@ -46,7 +51,7 @@ export class PrismaExceptionFilter implements ExceptionFilter {
     }
 
     this.logger.error(
-      `Erro Prisma não mapeado: ${exception.code}`,
+      `Erro Prisma não mapeado: ${exception.code} model=${model}`,
       exception.stack,
     );
     return res

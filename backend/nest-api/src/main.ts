@@ -4,13 +4,19 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ValidationPipe } from '@nestjs/common';
+import { Logger } from 'nestjs-pino';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   // Se faltar variável obrigatória, o Joi do AppModule derruba o boot aqui,
   // listando todas as que faltam.
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // bufferLogs: guarda os logs do boot até o pino assumir (saem em JSON também).
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+  });
+  app.useLogger(app.get(Logger));
+
   const config = app.get(ConfigService);
 
   const isProduction = config.get<string>('NODE_ENV') === 'production';
@@ -56,6 +62,11 @@ async function bootstrap() {
   await app.listen(config.get<number>('PORT') ?? 3000);
 }
 bootstrap().catch((err: unknown) => {
-  console.error('Falha ao iniciar a API:', err);
+  // Roda antes de o logger existir: só a mensagem (o Joi lista os NOMES das
+  // variáveis que faltam, nunca os valores).
+  console.error(
+    'Falha ao iniciar a API:',
+    err instanceof Error ? err.message : String(err),
+  );
   process.exit(1);
 });
