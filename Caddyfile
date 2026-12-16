@@ -6,6 +6,26 @@
 # A API (Nest) NÃO é publicada (Decisão 3a): só o admin a alcança.
 # ============================================================
 
+# Opções globais: o logger padrão do Caddy (erros 502, admin) segue a mesma
+# regra de lista branca do log de acesso: sem IP, sem headers, sem query.
+{
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>client_ip delete
+				request>remote_port delete
+				request>headers delete
+				request>uri regexp \?.*$ ""
+				remote_ip delete
+				remote_port delete
+				headers delete
+			}
+		}
+	}
+}
+
 (common) {
 	# Compressão de respostas
 	encode zstd gzip
@@ -15,15 +35,36 @@
 		max_size 11MB
 	}
 
+	# Relatório de CSP: rota sem login, corpo pequeno. Barra abuso antes do Next.
+	@cspReport path /api/csp-report
+	request_body @cspReport {
+		max_size 8KB
+	}
+
 	# Não anunciar o software do servidor
 	header {
 		-Server
 		-X-Powered-By
 	}
 
-	# Log de acesso em JSON no stdout do container (rotação pelo Docker)
+	# Mesmo id da requisição no log do Caddy, do Next e do Nest
+	log_append request_id {http.request.uuid}
+
+	# Log de acesso em JSON no stdout (rotação pelo Docker).
+	# Mesma regra do Nest (lista branca): sem IP, sem headers, sem query string.
+	# IP, Referer e query podem ser dado pessoal (LGPD, RNF007).
 	log {
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>client_ip delete
+				request>remote_port delete
+				request>headers delete
+				resp_headers delete
+				request>uri regexp \?.*$ ""
+			}
+		}
 	}
 }
 
@@ -33,7 +74,9 @@
 
 	# Repassa Host original e define X-Forwarded-For com o IP real do
 	# visitante, DESCARTANDO qualquer X-Forwarded-For enviado pelo navegador.
+	# X-Request-Id: gerado aqui e SOBRESCREVE o que o navegador mandar.
 	reverse_proxy admin:3001 {
+		header_up X-Request-Id {http.request.uuid}
 		header_down -Via
 	}
 }
@@ -42,5 +85,7 @@
 # www.seudominio.com.br, seudominio.com.br {
 # 	import common
 # 	import /etc/caddy/env/{$CADDY_ENV}.caddy
-# 	reverse_proxy web:3002
+# 	reverse_proxy web:3002 {
+# 		header_up X-Request-Id {http.request.uuid}
+# 	}
 # }

@@ -1,3 +1,4 @@
 # Segredos de produção
 .env.prod
 .env.*.local
+backups/
