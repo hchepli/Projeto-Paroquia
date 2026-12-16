@@ -10,15 +10,24 @@ type FetchOptions = RequestInit & {
 };
 
 /**
- * Repassa ao Nest o IP real do visitante. O Caddy define o X-Forwarded-For
- * (descartando o que o navegador mandar); o Nest confia em 1 salto
- * (TRUST_PROXY_HOPS=1) e lê o IP dali. Fora de uma request (build, script),
- * headers() lança: segue sem o header.
+ * Headers da request original que seguem para o Nest:
+ * - X-Forwarded-For: IP real do visitante. O Caddy define (descartando o que o
+ *   navegador mandar); o Nest confia em 1 salto (TRUST_PROXY_HOPS=1).
+ * - X-Request-Id: gerado pelo Caddy; o Nest usa o mesmo id nos logs.
+ * Fora de uma request (build, script), headers() lança: segue sem eles.
  */
-async function forwardedHeaders(): Promise<Record<string, string>> {
+export async function forwardedHeaders(): Promise<Record<string, string>> {
   try {
-    const xff = (await requestHeaders()).get('x-forwarded-for');
-    return xff ? { 'X-Forwarded-For': xff } : {};
+    const incoming = await requestHeaders();
+    const out: Record<string, string> = {};
+
+    const xff = incoming.get('x-forwarded-for');
+    if (xff) out['X-Forwarded-For'] = xff;
+
+    const requestId = incoming.get('x-request-id');
+    if (requestId) out['X-Request-Id'] = requestId;
+
+    return out;
   } catch {
     return {};
   }
