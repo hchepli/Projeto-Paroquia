@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFetch } from '@/lib/api';
+import { logBackendFailure } from '@/lib/backend-log';
 
 const DEFAULT_MAX_AGE = 60 * 60 * 8; // fallback; o valor real vem do Nest (expires_in)
 
@@ -19,7 +20,8 @@ export async function POST(req: NextRequest) {
       method: 'POST',
       body: JSON.stringify({ email: body.email, password: body.password }),
     });
-  } catch {
+  } catch (error) {
+    await logBackendFailure('POST', '/auth/login', error);
     return NextResponse.json(
       { message: 'Serviço indisponível no momento. Tente novamente em instantes.' },
       { status: 503 },

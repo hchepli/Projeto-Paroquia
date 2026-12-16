@@ -2,6 +2,7 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFetch } from '@/lib/api';
+import { logBackendFailure } from '@/lib/backend-log';
 
 export const SESSION_COOKIE = 'access_token';
 
@@ -112,9 +113,11 @@ export async function proxyToApi(path: string, init: ProxyInit = {}) {
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
     return await toResponse(res, Boolean(token));
-  } catch {
+  } catch (error) {
+    await logBackendFailure(init.method ?? 'GET', path, error);
     return backendUnavailable();
   }
+
 }
 
 /**
@@ -153,7 +156,8 @@ export async function proxyRequest(req: NextRequest, path: string, opts: { maxBy
   try {
     const res = await apiFetch(path, { token, method, body });
     return await toResponse(res, true);
-  } catch {
+  } catch (error) {
+    await logBackendFailure(method, path, error);
     return backendUnavailable();
   }
 }

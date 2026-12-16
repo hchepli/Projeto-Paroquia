@@ -13,7 +13,7 @@
 # BUILD x RUNTIME:
 #   - IMAGE_HOSTS e NODE_ENV entram no BUILD (next.config é serializado
 #     no server.js). Trocar de storage = rebuild.
-#   - NEST_API_URL é lida em RUNTIME (src/lib/api.ts), vem do .env do compose.
+#   - NEST_API_URL é lida em RUNTIME (src/lib/env.ts, validada no boot), vem do .env do compose.
 #   - Nenhum segredo entra na imagem.
 # ============================================================
 
