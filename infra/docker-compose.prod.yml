@@ -1,8 +1,8 @@
 # ============================================================
 # Sistema Paroquial - Produção
 # Uso (na raiz do monorepo):
-#   docker compose -f docker-compose.prod.yml --env-file .env.prod <comando>
-# Veja DEPLOY.md.
+#   docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod <comando>
+# Caminhos relativos partem desta pasta (infra/). Veja DEPLOY.md.
 # ============================================================
 
 name: paroquia
@@ -45,7 +45,7 @@ services:
   # ----------------------------------------------------------
   migrate:
     build:
-      context: ./backend/nest-api
+      context: ../backend/nest-api
       target: migrator
     image: ghcr.io/hchepli/paroquia-migrator:${IMAGE_TAG:-main}
     profiles: [tools]
@@ -65,7 +65,7 @@ services:
   # ----------------------------------------------------------
   api:
     build:
-      context: ./backend/nest-api
+      context: ../backend/nest-api
       target: runtime
     image: ghcr.io/hchepli/paroquia-api:${IMAGE_TAG:-main}
     restart: unless-stopped
@@ -90,7 +90,7 @@ services:
   # ----------------------------------------------------------
   admin:
     build:
-      context: ./frontend/next-admin
+      context: ../frontend/next-admin
       args:
         IMAGE_HOSTS: ${IMAGE_HOSTS:-res.cloudinary.com}
     image: ghcr.io/hchepli/paroquia-admin:${IMAGE_TAG:-main}
@@ -124,8 +124,9 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS:?defina SITE_ADDRESS no .env.prod}
       CADDY_ENV: ${CADDY_ENV:-prod}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./caddy:/etc/caddy/env:ro
+      # A pasta, não o arquivo: um git checkout troca o Caddyfile, e o mount
+      # de arquivo ficaria preso à versão antiga.
+      - ./caddy:/etc/caddy:ro
       - caddy_data:/data # certificados: PRECISA persistir
       - caddy_config:/config
     depends_on:
@@ -138,7 +139,7 @@ services:
     logging: *logging
 
   # ----------------------------------------------------------
-  # Backup diário do banco em ./backups (ver DEPLOY.md).
+  # Backup diário do banco em infra/backups (ver DEPLOY.md).
   # ----------------------------------------------------------
   backup:
     image: postgres:16-alpine

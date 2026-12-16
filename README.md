@@ -94,6 +94,7 @@ flowchart LR
 ├── documents/     # 📚 Requisitos, regras, casos de uso, modelagem
 ├── frontend/      # 🎨 Next.js (site público + admin)
 ├── backend/       # ⚙️ NestJS + Prisma
+├── infra/         # 🐳 Docker Compose (prod, dev, teste), Caddy, backup e deploy
 └── README.md
 ```
 
@@ -126,9 +127,10 @@ Toda a documentação de projeto está em [`documents/`](./documents/README.md):
 ### Back-end
 
 ```bash
-cd backend
-cp .env.example .env        # configure DATABASE_URL, JWT_SECRET, etc.
+cd backend/nest-api
+cp .env.example .env        # configure DATABASE_URL, POSTGRES_*, JWT_SECRET, etc.
 npm install
+npm run db:up               # Postgres local (Docker)
 npx prisma migrate dev
 npm run start:dev
 ```

@@ -2,7 +2,7 @@
 # Sistema Paroquial - Proxy reverso (único serviço com porta no host)
 # SITE_ADDRESS: "localhost" (teste local, CA interna do Caddy)
 #               ou "admin.seudominio.com.br" (Let's Encrypt automático)
-# CADDY_ENV:    local | prod -> importa caddy/<env>.caddy
+# CADDY_ENV:    local | prod -> importa env/<env>.caddy
 # A API (Nest) NÃO é publicada (Decisão 3a): só o admin a alcança.
 # ============================================================
 
