@@ -1,3 +1,6 @@
+# Banco descartável do e2e. Suba por backend/nest-api: npm run db:test:up
+name: paroquia-test
+
 services:
   postgres-test:
     image: postgres:16-alpine

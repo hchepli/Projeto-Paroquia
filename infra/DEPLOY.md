@@ -3,7 +3,7 @@
 Comandos na raiz do monorepo (PowerShell).
 
 ```powershell
-$dc = @('compose','-f','docker-compose.prod.yml','--env-file','.env.prod')
+$dc = @('compose','-f','infra/docker-compose.prod.yml','--env-file','infra/.env.prod')
 docker @dc up -d --build      # subir ou atualizar (local)
 docker @dc logs -f api        # ver logs
 docker @dc down               # parar (nunca use -v: apaga o banco)
@@ -11,11 +11,11 @@ docker @dc down               # parar (nunca use -v: apaga o banco)
 
 ## Backup
 
-Automático às 02:00, em `./backups`. Se a máquina estiver desligada nesse horário, não há backup do dia.
+Automático às 02:00, em `infra/backups`. Se a máquina estiver desligada nesse horário, não há backup do dia.
 
 ```powershell
 docker @dc exec backup sh /scripts/backup.sh   # manual
-Get-ChildItem backups -Recurse -Filter *.dump
+Get-ChildItem infra/backups -Recurse -Filter *.dump
 ```
 
 ## Teste de restauração (só no ambiente local)

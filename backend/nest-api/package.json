@@ -8,6 +8,10 @@
   "scripts": {
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "db:up": "docker compose -f ../../infra/docker-compose.dev.yml --env-file .env up -d",
+    "db:down": "docker compose -f ../../infra/docker-compose.dev.yml --env-file .env down",
+    "db:test:up": "docker compose -f ../../infra/docker-compose.test.yml up -d --wait",
+    "db:test:down": "docker compose -f ../../infra/docker-compose.test.yml down",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",

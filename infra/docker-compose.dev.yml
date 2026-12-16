@@ -1,3 +1,8 @@
+# Banco de desenvolvimento. Suba por backend/nest-api: npm run db:up
+# O name mantém o volume nest-api_paroquia_pgdata, de quando este arquivo
+# ficava lá: trocar o nome faria o banco local aparecer vazio.
+name: nest-api
+
 services:
   postgres:
     image: postgres:16-alpine
