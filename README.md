@@ -138,7 +138,7 @@ npm run start:dev
 ### Front-end
 
 ```bash
-cd frontend
+cd frontend/next-web
 cp .env.example .env.local  # configure a URL da API
 npm install
 npm run dev
