@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 // Breakpoints alinhados ao Tailwind (sm=640, lg=1024, xl=1280)
 // e ao grid usado na página de Comunicados:
@@ -12,9 +12,14 @@ const BREAKPOINTS: Array<{ query: string; items: number }> = [
 ];
 
 function getItemsPerView(): number {
-    if (typeof window === "undefined") return 1;
     const match = BREAKPOINTS.find(({ query }) => window.matchMedia(query).matches);
     return match?.items ?? 1;
+}
+
+function subscribe(onChange: () => void) {
+    const mediaQueries = BREAKPOINTS.map(({ query }) => window.matchMedia(query));
+    mediaQueries.forEach((mq) => mq.addEventListener("change", onChange));
+    return () => mediaQueries.forEach((mq) => mq.removeEventListener("change", onChange));
 }
 
 /**
@@ -22,21 +27,5 @@ function getItemsPerView(): number {
  * por "página", de acordo com o breakpoint atual (1/2/3/4).
  */
 export function useCarouselItemsPerView(): number {
-    const [itemsPerView, setItemsPerView] = useState<number>(getItemsPerView);
-
-    useEffect(() => {
-        const mediaQueries = BREAKPOINTS.map(({ query }) => window.matchMedia(query));
-
-        const handleChange = () => setItemsPerView(getItemsPerView());
-
-        // valor inicial correto no client (evita mismatch de hidratação)
-        handleChange();
-
-        mediaQueries.forEach((mq) => mq.addEventListener("change", handleChange));
-        return () => {
-            mediaQueries.forEach((mq) => mq.removeEventListener("change", handleChange));
-        };
-    }, []);
-
-    return itemsPerView;
+    return useSyncExternalStore(subscribe, getItemsPerView, () => 1); // no servidor não existe tela
 }
