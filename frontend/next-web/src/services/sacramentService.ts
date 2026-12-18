@@ -1,50 +1,52 @@
-import { sacramentMock } from "@/data/institutional/sacrament";
-import { getSacramentFaq } from "@/data/institutional/sacramentFaq";
+import { apiGet, apiGetOrNull } from "@/lib/api";
 import { contactInfoMock } from "@/data/institutional/contactInfo";
-import { Sacrament, SacramentDetail } from "@/types/institutional/sacrament";
+import { Sacrament, SacramentDetail, SacramentFaqItem } from "@/types/institutional/sacrament";
 
-const DELAY_MS = 300;
+// Formato que a API devolve. A lista já vem ordenada por displayOrder.
+interface ApiSacrament {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  requiredDocuments: string | null;
+  faq: SacramentFaqItem[] | null;
+}
 
-// Monta o link de WhatsApp usado no CTA da página de detalhe do
-// sacramento, reaproveitando o mesmo número de contactInfoMock usado
-// na página de Contato e na página de detalhe de Evento.
-function buildSacramentWhatsappHref(sacramentName: string): string {
+// O número continua fixo no código, o mesmo da página de Contato (RN011).
+function buildWhatsappHref(sacramentName: string): string {
   const baseNumber = contactInfoMock.whatsappHref.split("?")[0];
   const message = `Olá! Gostaria de saber mais sobre como me preparar para o sacramento de ${sacramentName}.`;
   return `${baseNumber}?text=${encodeURIComponent(message)}`;
 }
 
-// Retorna todos os sacramentos para a página /sacramentos, ordenados por
-// displayOrder (RF07). TODO: quando o backend existir, trocar o corpo por:
-// const response = await fetch("/api/sacramentos");
-// return response.json();
-export async function getAllSacraments(): Promise<Sacrament[]> {
-  await new Promise((resolve) => setTimeout(resolve, DELAY_MS));
-
-  return [...sacramentMock].sort((a, b) => a.displayOrder - b.displayOrder);
+// O admin grava os documentos num campo de várias linhas: um documento por linha.
+function toDocumentList(text: string | null): string[] {
+  return (text ?? "")
+    .split("\n")
+    .map((doc) => doc.trim())
+    .filter(Boolean);
 }
 
-// Retorna o detalhe de um sacramento para a página /sacramentos/[slug],
-// incluindo documentos necessários (RF07), FAQ e o link de WhatsApp do CTA.
-// TODO: quando o backend existir, trocar o corpo por:
-// const response = await fetch(`/api/sacramentos/${slug}`);
-// if (!response.ok) return null;
-// return response.json();
-export async function getSacramentDetail(slug: string): Promise<SacramentDetail | null> {
-  await new Promise((resolve) => setTimeout(resolve, DELAY_MS));
+function toSacrament(item: ApiSacrament): Sacrament {
+  return { id: item.id, slug: item.slug, name: item.name };
+}
 
-  const sacrament = sacramentMock.find((s) => s.slug === slug);
-  if (!sacrament) return null;
-
+function toSacramentDetail(item: ApiSacrament): SacramentDetail {
   return {
-    id: sacrament.id,
-    slug: sacrament.slug,
-    name: sacrament.name,
-    description: sacrament.description ?? "",
-    requiredDocuments: sacrament.requiredDocuments
-      ? sacrament.requiredDocuments.split(",").map((doc) => doc.trim())
-      : [],
-    faq: getSacramentFaq(sacrament.slug),
-    whatsappHref: buildSacramentWhatsappHref(sacrament.name),
+    ...toSacrament(item),
+    description: item.description,
+    requiredDocuments: toDocumentList(item.requiredDocuments),
+    faq: item.faq ?? [],
+    whatsappHref: buildWhatsappHref(item.name),
   };
+}
+
+export async function getAllSacraments(): Promise<Sacrament[]> {
+  const items = await apiGet<ApiSacrament[]>("/sacraments");
+  return items.map(toSacrament);
+}
+
+export async function getSacramentDetail(slug: string): Promise<SacramentDetail | null> {
+  const item = await apiGetOrNull<ApiSacrament>(`/sacraments/slug/${encodeURIComponent(slug)}`);
+  return item && toSacramentDetail(item);
 }
