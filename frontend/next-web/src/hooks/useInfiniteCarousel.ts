@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 interface UseInfiniteCarouselOptions {
   itemCount: number;
@@ -6,13 +6,15 @@ interface UseInfiniteCarouselOptions {
 
 export function useInfiniteCarousel({ itemCount }: UseInfiniteCarouselOptions) {
   const [index, setIndex] = useState(itemCount);
-  const [withTransition, setWithTransition] = useState(true);
+  const [withTransition, setWithTransition] = useState(false);
+  const [prevItemCount, setPrevItemCount] = useState(itemCount);
 
   // Ressincroniza o índice sempre que itemCount mudar (ex: 0 -> 7 quando o mock/API resolve).
-  useEffect(() => {
+  if (itemCount !== prevItemCount) {
+    setPrevItemCount(itemCount);
     setWithTransition(false);
     setIndex(itemCount);
-  }, [itemCount]);
+  }
 
   const handleNext = () => {
     setWithTransition(true);

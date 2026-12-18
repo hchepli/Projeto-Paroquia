@@ -1,10 +1,7 @@
-"use client";
-
-import { use } from "react";
 import Link from "next/link";
 import { ChevronLeft, CalendarDays } from "lucide-react";
 import Container from "@/components/layout/Container";
-import { useAnnouncement } from "@/hooks/useAnnouncement";
+import { getAnnouncementDetail } from "@/services/announcementService";
 import { formatEventDate } from "@/utils/date"; // util genérico de data, não é específico de evento
 
 const FALLBACK_ANNOUNCEMENT_IMAGE = "/img/hero/eventos-img.png";
@@ -13,9 +10,9 @@ interface AnnouncementDetailPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export default function AnnouncementDetailPage({ params }: AnnouncementDetailPageProps) {
-  const { slug } = use(params);
-  const { data: announcement, loading } = useAnnouncement(slug);
+export default async function AnnouncementDetailPage({ params }: AnnouncementDetailPageProps) {
+  const { slug } = await params;
+  const announcement = await getAnnouncementDetail(slug);
 
   return (
     <Container className="w-full min-h-screen mt-20 pt-20 pb-20">
@@ -27,17 +24,13 @@ export default function AnnouncementDetailPage({ params }: AnnouncementDetailPag
         Voltar para Comunicados
       </Link>
 
-      {loading || !announcement ? (
-        loading ? (
-          <p className="text-black/60 pb-20">Carregando comunicado...</p>
-        ) : (
-          <div className="flex flex-col gap-3 py-20 text-center">
-            <p className="text-black/70 text-lg font-medium">Comunicado não encontrado.</p>
-            <Link href="/comunicados" className="text-[#701513] underline w-fit mx-auto">
-              Voltar para a lista de comunicados
-            </Link>
-          </div>
-        )
+      {!announcement ? (
+        <div className="flex flex-col gap-3 py-20 text-center">
+          <p className="text-black/70 text-lg font-medium">Comunicado não encontrado.</p>
+          <Link href="/comunicados" className="text-[#701513] underline w-fit mx-auto">
+            Voltar para a lista de comunicados
+          </Link>
+        </div>
       ) : (
         <article className="max-w-3xl mx-auto flex flex-col gap-6">
           <img

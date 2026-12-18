@@ -1,6 +1,7 @@
 # ============================================================
 # Sistema Paroquial - CI
-# PR  -> valida back/admin e constrói as imagens (amd64 + arm64), sem publicar.
+# PR  -> valida o que mudou (back, banco, admin, web, infra) e constrói as
+#        imagens (amd64 + arm64), sem publicar.
 # main -> idem + publica imagens multi-arch no GHCR (tags: main e sha-<commit>).
 # O deploy na VPS é outro workflow (depois do Bloco 4).
 # ============================================================
@@ -13,7 +14,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Só no PR: na main, cancelar interromperia a publicação das imagens.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -32,6 +34,8 @@ jobs:
     outputs:
       back: ${{ steps.filter.outputs.back }}
       admin: ${{ steps.filter.outputs.admin }}
+      web: ${{ steps.filter.outputs.web }}
+      infra: ${{ steps.filter.outputs.infra }}
     steps:
       - uses: actions/checkout@v4
       - id: filter
@@ -44,6 +48,12 @@ jobs:
             admin:
               - 'frontend/next-admin/**'
               - '.github/workflows/ci.yml'
+            web:
+              - 'frontend/next-web/**'
+              - '.github/workflows/ci.yml'
+            infra:
+              - 'infra/**'
+              - '.github/workflows/**'
 
   # ----------------------------------------------------------
   # Back: lint, testes, build
@@ -72,6 +82,67 @@ jobs:
       - run: npm run build
 
   # ----------------------------------------------------------
+  # Banco: migrations do zero num Postgres real e a API de pé em cima dele.
+  # ----------------------------------------------------------
+  banco:
+    needs: changes
+    if: needs.changes.outputs.back == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: backend/nest-api
+    env:
+      NODE_ENV: test
+      PORT: '3000'
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
+      # Valores falsos: a API só exige que existam para subir.
+      JWT_SECRET: ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci
+      STORAGE_PROVIDER: cloudinary
+      CLOUDINARY_CLOUD_NAME: ci
+      CLOUDINARY_API_KEY: ci
+      CLOUDINARY_API_SECRET: ci
+      TRUST_PROXY_HOPS: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/nest-api/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - name: schema.prisma sem migration esquecida
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - run: npm run build
+      - name: API sobe e consulta o banco
+        run: |
+          npm run start:prod > /tmp/api.log 2>&1 &
+          for _ in $(seq 30); do
+            if curl -fs http://localhost:3000/health/ready; then
+              curl -fsS http://localhost:3000/events
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/api.log
+          exit 1
+
+  # ----------------------------------------------------------
   # Admin: lint, testes, build
   # ----------------------------------------------------------
   admin:
@@ -94,11 +165,62 @@ jobs:
       - run: npm run build
 
   # ----------------------------------------------------------
+  # Site: lint e build (ainda sem testes e sem imagem)
+  # ----------------------------------------------------------
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend/next-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/next-web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  # ----------------------------------------------------------
+  # Infra: o que só seria lido no dia do deploy
+  # ----------------------------------------------------------
+  infra:
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scripts de backup
+        run: shellcheck infra/backup/*.sh
+      - name: Workflows
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -color
+      - name: Composes
+        run: |
+          # O modelo, com um valor qualquer onde está vazio.
+          sed -E 's/^([A-Z0-9_]+)=$/\1=ci/' infra/.env.prod.example > infra/.env.prod
+          docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod --profile '*' config --quiet
+          docker compose -f infra/docker-compose.dev.yml --env-file infra/.env.prod config --quiet
+          docker compose -f infra/docker-compose.test.yml config --quiet
+      - name: Caddyfile
+        run: |
+          for ambiente in local prod; do
+            docker run --rm -v "$PWD/infra/caddy:/etc/caddy:ro" \
+              -e SITE_ADDRESS=admin.exemplo.com.br -e CADDY_ENV="$ambiente" \
+              caddy:2 caddy validate --config /etc/caddy/Caddyfile
+          done
+
+  # ----------------------------------------------------------
   # Imagens: cada arquitetura no seu runner nativo.
   # Na main publica por digest; o job "manifest" junta as duas.
   # ----------------------------------------------------------
   images:
-    needs: [changes, back, admin]
+    needs: [changes, back, banco, admin]
     # roda se algo mudou e nenhum job anterior falhou (pular != falhar)
     if: >-
       always() && !failure() && !cancelled() &&
@@ -198,9 +320,24 @@ jobs:
       - name: Criar manifest multi-arch
         working-directory: /tmp/digests
         run: |
+          # shellcheck disable=SC2046 # separar em palavras é de propósito
           docker buildx imagetools create \
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf '${{ env.REGISTRY }}/${{ matrix.image }}@sha256:%s ' *)
 
       - name: Conferir arquiteturas
         run: docker buildx imagetools inspect ${{ env.REGISTRY }}/${{ matrix.image }}:main
+
+  # ----------------------------------------------------------
+  # Resultado único: é este o check a exigir na proteção da main.
+  # Job pulado não é falha, é pasta que não mudou.
+  # ----------------------------------------------------------
+  ci-ok:
+    needs: [changes, back, banco, admin, web, infra, images]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo "tudo certo"

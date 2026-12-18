@@ -1,17 +1,18 @@
 // src/hooks/useIsXl.ts
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+
+const XL_QUERY = "(min-width: 1280px)"; // breakpoint xl do Tailwind
+
+function subscribe(onChange: () => void) {
+  const mql = window.matchMedia(XL_QUERY);
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
 
 export function useIsXl() {
-  const [isXl, setIsXl] = useState(false);
-
-  useEffect(() => {
-    const mql = window.matchMedia("(min-width: 1280px)"); // breakpoint xl do Tailwind
-    setIsXl(mql.matches);
-
-    const handler = (e: MediaQueryListEvent) => setIsXl(e.matches);
-    mql.addEventListener("change", handler);
-    return () => mql.removeEventListener("change", handler);
-  }, []);
-
-  return isXl;
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(XL_QUERY).matches,
+    () => false, // no servidor não existe tela
+  );
 }
