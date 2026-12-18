@@ -8,6 +8,7 @@ import MonthGrid from '@/components/ui/calendar/MonthGrid';
 import MassFormModal from '@/components/ui/forms/MassFormModal';
 import EventFormModal from '@/components/ui/forms/EventFormModal';
 import AgendaTimeline, { AgendaItem } from '@/components/ui/calendar/AgendaTimeline';
+import CalendarReportDropdown from '@/components/ui/dropdowns/CalendarReportDropdown';
 import { getMonthLabel, getDaysInMonth, getFirstWeekdayOffset } from '@/lib/date/calendar';
 import { isSameLocalDay } from '@/lib/date/datetime';
 import { getErrorMessage } from '@/lib/errors';
@@ -37,9 +38,11 @@ function toAgendaItem(item: CalendarItem): AgendaItem<CalendarItem> {
   };
 }
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
 export default function CalendarioPage() {
   const router = useRouter();
-  const { canManageMasses, canManageEvents } = usePermissions();
+  const { canManageMasses, canManageEvents, canExportCalendar } = usePermissions();
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDate());
@@ -76,6 +79,13 @@ export default function CalendarioPage() {
     [items, currentDate, selectedDay],
   );
 
+  // Datas do PDF da programação (AAAA-MM-DD, sem fuso: o back monta o dia em Brasília).
+  const ym = `${currentDate.getFullYear()}-${pad2(currentDate.getMonth() + 1)}`;
+  const lastDay = getDaysInMonth(currentDate);
+  const monthStartYmd = `${ym}-01`;
+  const monthEndYmd = `${ym}-${pad2(lastDay)}`;
+  const dayYmd = `${ym}-${pad2(Math.min(selectedDay, lastDay))}`;
+
   const headerActions = [
     ...(canManageMasses
       ? [{ label: 'Nova Missa', onClick: () => router.push('/missas/nova-missa') }]
@@ -91,6 +101,15 @@ export default function CalendarioPage() {
         title="Calendário"
         description="Gerencie todos os eventos e missas da paróquia!"
         actions={headerActions}
+        actionsAdornment={
+          canExportCalendar ? (
+            <CalendarReportDropdown
+              dayYmd={dayYmd}
+              monthStartYmd={monthStartYmd}
+              monthEndYmd={monthEndYmd}
+            />
+          ) : undefined
+        }
       />
 
       <div className="mt-8 flex items-start gap-6">

@@ -13,6 +13,7 @@ export function usePermissions() {
 
   const isAdmin = role.includes('admin');
   const isSecretary = role.includes('secretaria') || role.includes('secretary');
+  const isCoordinator = role.includes('coordenador');
   const canManage = isAdmin || isSecretary;
   return {
     isLoading,
@@ -22,6 +23,8 @@ export function usePermissions() {
     canManageSacraments: canManage,
     canManageAnnouncements: canManage,
     canManageAlbums: canManage,
+    // Programação em PDF: os 3 cargos (o PDF não tem dado pessoal).
+    canExportCalendar: canManage || isCoordinator,
     // Últimas alterações e Configurações: só Admin Geral.
     canViewAuditLogs: canManage,
     canViewSettings: isAdmin,
