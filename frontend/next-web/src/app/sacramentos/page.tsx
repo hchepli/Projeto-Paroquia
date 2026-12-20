@@ -1,9 +1,8 @@
-"use client";
-
+import { Suspense } from "react";
 import Link from "next/link";
 import Container from "@/components/layout/Container";
 import { Bird, Wine, Heart, Flame, ArrowUpRight, LucideIcon, Church } from "lucide-react";
-import { useSacraments } from "@/hooks/useSacraments";
+import { getAllSacraments } from "@/services/sacramentService";
 
 // Ícone por slug — o type Sacrament não tem campo de ícone (é só visual do
 // front), então mantemos esse mapeamento aqui. Sacramentos sem ícone
@@ -43,8 +42,6 @@ function SacramentoCard({ slug, name }: SacramentoCardProps) {
 }
 
 export default function Sacramentos() {
-    const { data: sacraments, loading } = useSacraments();
-
     return (
         <Container className="w-full min-h-screen mt-20 pt-20">
             <div className="flex flex-col gap-1 pb-10">
@@ -59,15 +56,25 @@ export default function Sacramentos() {
                 </p>
             </div>
 
-            {loading || !sacraments ? (
-                <p className="text-black/60 pb-20">Carregando sacramentos...</p>
-            ) : (
-                <div className="flex flex-wrap justify-center items-start gap-6 pb-20">
-                    {sacraments.map((sacrament) => (
-                        <SacramentoCard key={sacrament.id} slug={sacrament.slug} name={sacrament.name} />
-                    ))}
-                </div>
-            )}
+            <Suspense fallback={<p className="text-black/60 pb-20">Carregando sacramentos...</p>}>
+                <SacramentList />
+            </Suspense>
         </Container>
+    );
+}
+
+async function SacramentList() {
+    const sacraments = await getAllSacraments();
+
+    if (sacraments.length === 0) {
+        return <p className="text-black/60 pb-20">Nenhum sacramento cadastrado ainda.</p>;
+    }
+
+    return (
+        <div className="flex flex-wrap justify-center items-start gap-6 pb-20">
+            {sacraments.map((sacrament) => (
+                <SacramentoCard key={sacrament.id} slug={sacrament.slug} name={sacrament.name} />
+            ))}
+        </div>
     );
 }
