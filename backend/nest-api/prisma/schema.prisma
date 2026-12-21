@@ -115,6 +115,7 @@ model PastoralGroup {
   defaultRole String?  @map("default_role") @db.VarChar(80)
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
+  slug        String   @unique @db.VarChar(120)
 
   users      User[]
   schedules  Schedule[]
@@ -253,6 +254,8 @@ model Event {
   massId      Int?        @map("missa_id")
   createdAt   DateTime    @default(now()) @map("created_at")
   updatedAt   DateTime    @updatedAt @map("updated_at")
+  coverUrl    String?     @map("cover_url") @db.VarChar(255)
+  faq         Json?       @map("faq")
 
   category Category? @relation(fields: [categoryId], references: [id])
   mass     Mass?      @relation(fields: [massId], references: [id], onDelete: SetNull)

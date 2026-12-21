@@ -51,7 +51,7 @@ export class CalendarService {
       }),
       this.prismaService.event.findMany({
         where: { startDate: { gte: start, lte: end }, status: 'ACTIVE' },
-        select: { id: true, name: true, startDate: true },
+        select: { id: true, name: true, slug: true, startDate: true },
       }),
     ]);
 
@@ -67,6 +67,7 @@ export class CalendarService {
       title: event.name,
       date: event.startDate.toISOString(),
       type: 'event',
+      slug: event.slug,
     }));
 
     return [...massItems, ...eventItems].sort(

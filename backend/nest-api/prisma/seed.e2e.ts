@@ -25,7 +25,7 @@ async function main() {
 
   let liturgia = await prisma.pastoralGroup.findFirst({ where: { name: 'Liturgia' } });
   liturgia ??= await prisma.pastoralGroup.create({
-    data: { name: 'Liturgia', description: 'Liturgia', contact: 'l@paroquia.org', defaultRole: 'leitor' },
+    data: { name: 'Liturgia', slug: 'liturgia', description: 'Liturgia', contact: 'l@paroquia.org', defaultRole: 'leitor' },
   });
 
   const upsertUser = (email: string, name: string, roleId: number, pastoralGroupId?: number) =>

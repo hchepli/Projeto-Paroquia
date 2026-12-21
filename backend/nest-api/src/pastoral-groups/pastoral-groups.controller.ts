@@ -56,6 +56,12 @@ export class PastoralGroupsController {
   }
 
   @Public()
+  @Get('slug/:slug')
+  findBySlugPublic(@Param('slug') slug: string) {
+    return this.pastoralGroupsService.findBySlugPublic(slug);
+  }
+
+  @Public()
   @Get(':id')
   findOnePublic(@Param('id', ParseIntPipe) id: number) {
     return this.pastoralGroupsService.findOnePublic(id);

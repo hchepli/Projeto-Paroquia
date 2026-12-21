@@ -21,6 +21,33 @@ describe('AlbumsService', () => {
   let prisma: any;
   let storage: any;
 
+  describe('findBySlug', () => {
+    it('devolve álbum com fotos em ordem, sem authorId nem campos internos', async () => {
+      prisma.album.findUnique.mockResolvedValue({
+        id: 1,
+        slug: 'festa',
+        photos: [],
+      });
+      await service.findBySlug('festa');
+      const args = prisma.album.findUnique.mock.calls[0][0];
+      expect(args.where).toEqual({ slug: 'festa' });
+      expect(args.select.photos.orderBy).toEqual([
+        { createdAt: 'asc' },
+        { id: 'asc' },
+      ]);
+      expect(args.select.photos.select).toEqual({
+        id: true,
+        url: true,
+        isCover: true,
+      });
+    });
+
+    it('404 se o slug não existe', async () => {
+      prisma.album.findUnique.mockResolvedValue(null);
+      await expect(service.findBySlug('x')).rejects.toThrow(NotFoundException);
+    });
+  });
+
   beforeEach(async () => {
     jest.resetAllMocks();
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);

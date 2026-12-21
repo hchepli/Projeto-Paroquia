@@ -27,6 +27,7 @@ const COORD = makeUser({
 const pastoral = (o: Record<string, unknown> = {}) => ({
   id: 2,
   name: 'Liturgia',
+  slug: 'liturgia',
   description: null,
   contact: null,
   defaultRole: 'leitor',
@@ -53,6 +54,11 @@ describe('PastoralGroupsService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    prismaMock.pastoralGroup.findMany.mockResolvedValue([]);
+    prismaMock.pastoralGroup.create.mockImplementation(({ data }: any) => ({
+      id: 1,
+      ...data,
+    }));
     const module = await Test.createTestingModule({
       providers: [
         PastoralGroupsService,
@@ -62,22 +68,85 @@ describe('PastoralGroupsService', () => {
     service = module.get(PastoralGroupsService);
   });
 
-  it('UC034: listagem pública não expõe defaultRole nem datas', async () => {
-    prismaMock.pastoralGroup.findMany.mockResolvedValue([]);
+  it('UC034: listagem pública expõe slug e não expõe defaultRole nem datas', async () => {
     await service.findAllPublic();
     expect(prismaMock.pastoralGroup.findMany.mock.calls[0][0].select).toEqual({
       id: true,
       name: true,
+      slug: true,
       description: true,
       contact: true,
     });
   });
 
-  it('create: 409 com nome duplicado', async () => {
-    prismaMock.pastoralGroup.create.mockRejectedValue(prismaError('P2002'));
-    await expect(service.create({ name: 'Liturgia' })).rejects.toThrow(
-      ConflictException,
-    );
+  describe('findBySlugPublic', () => {
+    it('busca por slug com select público', async () => {
+      prismaMock.pastoralGroup.findUnique.mockResolvedValue(pastoral());
+      await service.findBySlugPublic('liturgia');
+      const args = prismaMock.pastoralGroup.findUnique.mock.calls[0][0];
+      expect(args.where).toEqual({ slug: 'liturgia' });
+      expect(args.select.defaultRole).toBeUndefined();
+    });
+
+    it('404 se não existe', async () => {
+      prismaMock.pastoralGroup.findUnique.mockResolvedValue(null);
+      await expect(service.findBySlugPublic('x')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('create (slug)', () => {
+    it('gera o slug a partir do nome (sem acento)', async () => {
+      const r: any = await service.create({ name: 'Pastoral da Juventude' });
+      expect(r.slug).toBe('pastoral-da-juventude');
+      const r2: any = await service.create({ name: 'Ação Social' });
+      expect(r2.slug).toBe('acao-social');
+    });
+
+    it('usa sufixo -2 quando o slug já existe', async () => {
+      prismaMock.pastoralGroup.findMany.mockResolvedValue([
+        { slug: 'liturgia' },
+      ]);
+      const r: any = await service.create({ name: 'Liturgia!' });
+      expect(r.slug).toBe('liturgia-2');
+    });
+
+    it('nome só com símbolos usa "pastoral"', async () => {
+      const r: any = await service.create({ name: '???' });
+      expect(r.slug).toBe('pastoral');
+    });
+
+    it('corrida de slug (P2002) recalcula e tenta de novo', async () => {
+      prismaMock.pastoralGroup.create
+        .mockRejectedValueOnce(prismaError('P2002'))
+        .mockImplementationOnce(({ data }: any) => ({ id: 1, ...data }));
+      prismaMock.pastoralGroup.findUnique.mockResolvedValue(null); // nome livre
+      prismaMock.pastoralGroup.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ slug: 'liturgia' }]);
+      const r: any = await service.create({ name: 'Liturgia' });
+      expect(r.slug).toBe('liturgia-2');
+      expect(prismaMock.pastoralGroup.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('409 de nome quando o nome já existe', async () => {
+      prismaMock.pastoralGroup.create.mockRejectedValue(prismaError('P2002'));
+      prismaMock.pastoralGroup.findUnique.mockResolvedValue({ id: 9 });
+      await expect(service.create({ name: 'Liturgia' })).rejects.toThrow(
+        /nome/,
+      );
+      expect(prismaMock.pastoralGroup.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('slug explícito duplicado dá 409 de slug, sem retry', async () => {
+      prismaMock.pastoralGroup.create.mockRejectedValue(prismaError('P2002'));
+      prismaMock.pastoralGroup.findUnique.mockResolvedValue(null);
+      await expect(
+        service.create({ name: 'Nova', slug: 'liturgia' }),
+      ).rejects.toThrow(/slug/);
+      expect(prismaMock.pastoralGroup.findMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('update (RN006 / UC033)', () => {
@@ -105,29 +174,55 @@ describe('PastoralGroupsService', () => {
       ).rejects.toThrow(ForbiddenException);
     });
 
-    it('Coordenador edita conteúdo e pode reenviar o mesmo nome', async () => {
+    it('403 se Coordenador tenta mudar o slug', async () => {
+      prismaMock.pastoralGroup.findUnique.mockResolvedValue(pastoral());
+      await expect(service.update(2, { slug: 'outro' }, COORD)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(prismaMock.pastoralGroup.update).not.toHaveBeenCalled();
+    });
+
+    it('Coordenador edita conteúdo e pode reenviar o mesmo nome e slug', async () => {
       prismaMock.pastoralGroup.findUnique.mockResolvedValue(pastoral());
       prismaMock.pastoralGroup.update.mockResolvedValue(pastoral());
       await service.update(
         2,
-        { name: 'Liturgia', description: 'Nova', defaultRole: 'leitor' },
+        {
+          name: 'Liturgia',
+          slug: 'liturgia',
+          description: 'Nova',
+          defaultRole: 'leitor',
+        },
         COORD,
       );
       expect(prismaMock.pastoralGroup.update).toHaveBeenCalled();
     });
 
-    it('Admin renomeia; 409 se o nome já existe', async () => {
+    it('renomear NÃO regenera o slug', async () => {
       prismaMock.pastoralGroup.findUnique.mockResolvedValue(pastoral());
-      prismaMock.pastoralGroup.update.mockResolvedValueOnce(
-        pastoral({ name: 'Novo' }),
-      );
+      prismaMock.pastoralGroup.update.mockResolvedValue(pastoral());
       await service.update(2, { name: 'Novo' }, ADMIN);
-      prismaMock.pastoralGroup.update.mockRejectedValueOnce(
-        prismaError('P2002'),
-      );
+      expect(
+        prismaMock.pastoralGroup.update.mock.calls[0][0].data.slug,
+      ).toBeUndefined();
+    });
+
+    it('409 de nome quando outro registro já usa o nome', async () => {
+      prismaMock.pastoralGroup.findUnique
+        .mockResolvedValueOnce(pastoral())
+        .mockResolvedValueOnce({ id: 5 });
+      prismaMock.pastoralGroup.update.mockRejectedValue(prismaError('P2002'));
       await expect(
         service.update(2, { name: 'Catequese' }, ADMIN),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(/nome/);
+    });
+
+    it('409 de slug quando o slug informado já existe', async () => {
+      prismaMock.pastoralGroup.findUnique.mockResolvedValue(pastoral());
+      prismaMock.pastoralGroup.update.mockRejectedValue(prismaError('P2002'));
+      await expect(
+        service.update(2, { slug: 'catequese' }, ADMIN),
+      ).rejects.toThrow(/slug/);
     });
   });
 

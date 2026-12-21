@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export type CalendarItemType = 'mass' | 'event';
 
@@ -24,4 +24,11 @@ export class CalendarItemDto {
     example: 'mass',
   })
   type!: CalendarItemType;
+
+  @ApiPropertyOptional({
+    description:
+      'Slug do evento (só em type "event"), para montar /eventos/[slug]',
+    example: 'festa-junina-2026',
+  })
+  slug?: string;
 }

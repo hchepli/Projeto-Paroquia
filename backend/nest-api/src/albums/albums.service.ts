@@ -118,6 +118,27 @@ export class AlbumsService {
     return album;
   }
 
+  // Site público: álbum + fotos em UMA chamada. Capa = isCover (o web decide o destaque).
+  async findBySlug(slug: string) {
+    const album = await this.prismaService.album.findUnique({
+      where: { slug },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        createdAt: true,
+        event: { select: { id: true, name: true, slug: true } },
+        photos: {
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, url: true, isCover: true },
+        },
+      },
+    });
+    if (!album) throw new NotFoundException('Álbum não encontrado');
+    return album;
+  }
+
   async update(id: number, dto: UpdateAlbumDto) {
     await this.findOne(id);
     await this.assertEventExists(dto.eventId);
