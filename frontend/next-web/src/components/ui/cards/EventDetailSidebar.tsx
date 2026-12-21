@@ -4,7 +4,7 @@ import { EventStatus } from "@/types/event/eventListItem";
 import { formatEventDate, formatEventTime } from "@/utils/date";
 
 interface EventDetailSidebarProps {
-  category: string;
+  category: string | null;
   startDate: string;
   endDate: string | null;
   location: string;
@@ -23,11 +23,13 @@ export default function EventDetailSidebar({
   const isPast = status === "past";
 
   return (
-    <aside className="w-full lg:w-[320px] shrink-0">
+    <aside id="garantir-presenca" className="w-full lg:w-[320px] shrink-0 scroll-mt-28">
       <div className="lg:sticky lg:top-28 flex flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6">
-        <span className="w-fit text-xs font-medium rounded-full px-3 py-1 bg-[#701513]/10 text-[#701513]">
-          {category}
-        </span>
+        {category && (
+          <span className="w-fit text-xs font-medium rounded-full px-3 py-1 bg-[#701513]/10 text-[#701513]">
+            {category}
+          </span>
+        )}
 
         <div className="flex flex-col gap-3 text-black/70 text-sm lg:text-base">
           <span className="flex items-start gap-2">
@@ -49,10 +51,8 @@ export default function EventDetailSidebar({
           </span>
         </div>
 
-        {/* CTA abre uma conversa de WhatsApp já com a mensagem preenchida,
-            usando o número cadastrado em contactInfoMock. Integração com
-            back-end (confirmação de vaga, lista de inscritos etc.) fica
-            para quando o back existir. */}
+        {/* Por enquanto o botão abre o WhatsApp da paróquia. O formulário de
+            "Garantir Presença" (POST /attendance-confirmations) entra no Dia 6. */}
         {isPast ? (
           <Button variant="primary" size="default" className="w-full" disabled>
             Evento encerrado
