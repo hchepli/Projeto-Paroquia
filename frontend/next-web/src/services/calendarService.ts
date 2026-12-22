@@ -1,13 +1,9 @@
-import { calendarEntryMock } from "@/data/event/calendarEntry";
+import { apiGet } from "@/lib/api";
+import { ApiCalendarItem, toCalendarEntry } from "@/services/calendarMappers";
 import { CalendarEntry } from "@/types/event/calendarEntry";
 
-const DELAY_MS = 300;
-
-// TODO: quando o backend existir, trocar o corpo por:
-// const response = await fetch("/api/calendario");
-// return response.json();
-export async function getCalendarEntries(): Promise<CalendarEntry[]> {
-  await new Promise((resolve) => setTimeout(resolve, DELAY_MS));
-
-  return calendarEntryMock;
+// Só no servidor. O navegador usa GET /api/calendar.
+export async function getCalendarEntries(start: string, end: string): Promise<CalendarEntry[]> {
+  const items = await apiGet<ApiCalendarItem[]>("/calendar", { start, end });
+  return items.map(toCalendarEntry);
 }
