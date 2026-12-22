@@ -1,6 +1,15 @@
-import { apiGet } from "@/lib/api";
+import { cache } from "react";
+import { apiGet, apiGetOrNull } from "@/lib/api";
+import { MassDetail } from "@/types/event/massDetail";
 import { WeeklyMassScheduleDay } from "@/types/event/weeklyMassSchedule";
-import { ApiMass, buildWeeklySchedule, getWeekRange } from "@/services/massMappers";
+import {
+  ApiMass,
+  ApiMassDetail,
+  buildWeeklySchedule,
+  getWeekRange,
+  parseMassId,
+  toMassDetail,
+} from "@/services/massMappers";
 
 const LIMIT = 100; // máximo que a API aceita por página
 
@@ -16,3 +25,12 @@ export async function getWeeklyMassSchedule(): Promise<WeeklyMassScheduleDay[]> 
   });
   return buildWeeklySchedule(result.data, now);
 }
+
+// cache(): a página e os metadados usam a mesma resposta.
+export const getMassDetail = cache(async (rawId: string): Promise<MassDetail | null> => {
+  const id = parseMassId(rawId);
+  if (id === null) return null;
+
+  const mass = await apiGetOrNull<ApiMassDetail>(`/masses/${id}`);
+  return mass && toMassDetail(mass);
+});

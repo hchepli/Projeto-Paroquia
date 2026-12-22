@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWeeklySchedule, getWeekRange } from "@/services/massMappers";
+import { buildWeeklySchedule, getWeekRange, parseMassId, toMassDetail } from "@/services/massMappers";
 
 // Quarta-feira, 22/07/2026, 12h em SP.
 const NOW = new Date("2026-07-22T15:00:00.000Z");
@@ -69,5 +69,36 @@ describe("buildWeeklySchedule", () => {
       night,
     );
     expect(days[0].items).toEqual([{ title: "Missa", time: "20:00" }]);
+  });
+});
+
+describe("parseMassId", () => {
+  it("aceita só inteiro positivo", () => {
+    expect(parseMassId("12")).toBe(12);
+    for (const value of ["0", "-1", "1.5", "abc", "mass-1", "99999999999"]) {
+      expect(parseMassId(value)).toBeNull();
+    }
+  });
+});
+
+describe("toMassDetail", () => {
+  it("usa o fuso de SP e limpa observação vazia", () => {
+    const detail = toMassDetail({
+      id: 1,
+      title: "Missa de Natal",
+      dateTime: "2026-12-25T02:30:00.000Z",
+      type: "SPECIAL",
+      location: "Igreja Matriz",
+      notes: "   ",
+      pastoralGroups: [{ pastoralGroup: { id: 3, name: "Liturgia" } }],
+    });
+    expect(detail).toMatchObject({
+      date: "24 de dezembro de 2026",
+      weekday: "Quinta",
+      time: "23:30",
+      isSpecial: true,
+      notes: null,
+      pastoralNames: ["Liturgia"],
+    });
   });
 });
