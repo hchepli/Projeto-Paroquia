@@ -42,6 +42,28 @@ describe('AlbumsService', () => {
       });
     });
 
+    it('mantém o vínculo com evento ativo, sem expor o status', async () => {
+      prisma.album.findUnique.mockResolvedValue({
+        id: 1,
+        slug: 'festa',
+        photos: [],
+        event: { id: 3, name: 'Festa', slug: 'festa', status: 'ACTIVE' },
+      });
+      const album = await service.findBySlug('festa');
+      expect(album.event).toEqual({ id: 3, name: 'Festa', slug: 'festa' });
+    });
+
+    it('omite o vínculo quando o evento está cancelado (L6)', async () => {
+      prisma.album.findUnique.mockResolvedValue({
+        id: 1,
+        slug: 'festa',
+        photos: [],
+        event: { id: 3, name: 'Festa', slug: 'festa', status: 'CANCELLED' },
+      });
+      const album = await service.findBySlug('festa');
+      expect(album.event).toBeNull();
+    });
+
     it('404 se o slug não existe', async () => {
       prisma.album.findUnique.mockResolvedValue(null);
       await expect(service.findBySlug('x')).rejects.toThrow(NotFoundException);
