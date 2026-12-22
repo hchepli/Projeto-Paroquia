@@ -15,15 +15,18 @@ function buildPath(path: string, query?: ApiQuery): string {
   return qs ? `${path}?${qs}` : path;
 }
 
+function getBaseUrl(): string {
+  const baseUrl = process.env.NEST_API_URL;
+  if (!baseUrl) throw new Error("NEST_API_URL não está configurada.");
+  return baseUrl;
+}
+
 // Só roda no servidor do site: a API não é exposta ao navegador.
 async function request(path: string): Promise<Response> {
   // Espera uma visita de verdade: no build ainda não existe API para chamar.
   await connection();
 
-  const baseUrl = process.env.NEST_API_URL;
-  if (!baseUrl) throw new Error("NEST_API_URL não está configurada.");
-
-  return fetch(`${baseUrl}${path}`, {
+  return fetch(`${getBaseUrl()}${path}`, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 }
@@ -43,4 +46,18 @@ export async function apiGetOrNull<T>(path: string, query?: ApiQuery): Promise<T
   const fullPath = buildPath(path, query);
   const res = await request(fullPath);
   return res.status === 404 ? null : readJson<T>(res, fullPath);
+}
+
+// Escrita. Devolve a resposta crua: quem chama decide o que mostrar para cada status.
+export async function apiPost(
+  path: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<Response> {
+  return fetch(`${getBaseUrl()}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
 }
