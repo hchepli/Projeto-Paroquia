@@ -1,30 +1,31 @@
 import { CalendarDays, MapPin } from "lucide-react";
 import Button from "@/components/ui/buttons/Button";
-import { EventStatus } from "@/types/event/eventListItem";
+import PresenceForm from "@/components/ui/form/PresenceForm";
 import { formatEventDate, formatEventTime } from "@/utils/date";
 
 interface EventDetailSidebarProps {
+  eventId: number;
   category: string | null;
   startDate: string;
   endDate: string | null;
   location: string;
-  status: EventStatus;
+  registrationOpen: boolean;
   whatsappHref: string;
 }
 
 export default function EventDetailSidebar({
+  eventId,
   category,
   startDate,
   endDate,
   location,
-  status,
+  registrationOpen,
   whatsappHref,
 }: EventDetailSidebarProps) {
-  const isPast = status === "past";
-
   return (
     <aside id="garantir-presenca" className="w-full lg:w-[320px] shrink-0 scroll-mt-28">
-      <div className="lg:sticky lg:top-28 flex flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6">
+      {/* Com o formulário o cartão fica alto: em telas baixas ele rola por dentro. */}
+      <div className="lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto flex flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6">
         {category && (
           <span className="w-fit text-xs font-medium rounded-full px-3 py-1 bg-[#701513]/10 text-[#701513]">
             {category}
@@ -51,22 +52,21 @@ export default function EventDetailSidebar({
           </span>
         </div>
 
-        {/* Por enquanto o botão abre o WhatsApp da paróquia. O formulário de
-            "Garantir Presença" (POST /attendance-confirmations) entra no Dia 6. */}
-        {isPast ? (
-          <Button variant="primary" size="default" className="w-full" disabled>
-            Evento encerrado
-          </Button>
+        {registrationOpen ? (
+          <>
+            <PresenceForm key={eventId} eventId={eventId} />
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-center text-sm text-black/60 underline hover:text-black"
+            >
+              Dúvidas? Fale no WhatsApp
+            </a>
+          </>
         ) : (
-          <Button
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            variant="primary"
-            size="default"
-            className="w-full"
-          >
-            Garantir Vaga
+          <Button variant="primary" size="default" className="w-full" disabled>
+            Confirmações encerradas
           </Button>
         )}
       </div>

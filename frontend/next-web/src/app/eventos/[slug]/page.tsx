@@ -8,6 +8,7 @@ import EventDetailSidebar from "@/components/ui/cards/EventDetailSidebar";
 import EventAlbums from "@/components/ui/cards/EventAlbums";
 import EventFaq from "@/components/ui/layout/EventFaq";
 import { getEventDetail } from "@/services/eventService";
+import { isRegistrationOpen } from "@/utils/presence";
 
 interface EventDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -99,11 +100,12 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
 
           {/* Sidebar fixa */}
           <EventDetailSidebar
+            eventId={event.id}
             category={event.category}
             startDate={event.startDate}
             endDate={event.endDate}
             location={event.location}
-            status={event.status}
+            registrationOpen={isRegistrationOpen(event.startDate, event.endDate)}
             whatsappHref={event.whatsappHref}
           />
         </div>

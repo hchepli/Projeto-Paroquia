@@ -86,7 +86,7 @@ export function toEventDetail(
   whatsappBase: string,
   now: Date = new Date(),
 ): EventDetail {
-  const message = `Olá! Gostaria de garantir minha vaga no evento "${item.name}".`;
+  const message = `Olá! Tenho uma dúvida sobre o evento "${item.name}".`;
   return {
     ...toEventListItem(item, now),
     hasOwnImage: item.coverUrl !== null,
