@@ -1,21 +1,52 @@
-"use client";
-
-import { use, useState } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft, Images, ImageOff } from "lucide-react";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { CalendarDays, ChevronLeft, Images } from "lucide-react";
 import Container from "@/components/layout/Container";
-import PhotoLightbox from "@/components/ui/layout/PhotoLightbox";
-import PhotoGridSkeleton from "@/components/ui/skeletons/PhotoGridSkeleton";
-import { useAlbum } from "@/hooks/useAlbum";
+import AlbumPhotoGrid from "@/components/ui/layout/AlbumPhotoGrid";
+import { getAlbumDetail } from "@/services/albumService";
 
 interface AlbumDetailPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export default function AlbumDetailPage({ params }: AlbumDetailPageProps) {
-  const { slug } = use(params);
-  const { data: album, loading, error, refetch } = useAlbum(slug);
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+const SITE_NAME = "Paróquia Divino Espírito Santo";
+const DESCRIPTION_MAX = 160;
+
+export async function generateMetadata({ params }: AlbumDetailPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  // Fora do try, para o catch não engolir o aviso do Next durante o build.
+  await connection();
+
+  try {
+    const album = await getAlbumDetail(slug);
+    if (!album) return { title: `Álbum não encontrado | ${SITE_NAME}` };
+
+    const title = `${album.title} | ${SITE_NAME}`;
+    const description =
+      album.description.slice(0, DESCRIPTION_MAX) || `Fotos da ${SITE_NAME}.`;
+
+    return {
+      title,
+      description,
+      openGraph: {
+        title,
+        description,
+        type: "website",
+        ...(album.coverUrl?.startsWith("http") && { images: [album.coverUrl] }),
+      },
+    };
+  } catch (error) {
+    console.error("Falha ao montar os metadados do álbum:", error);
+    return { title: `Galeria | ${SITE_NAME}` };
+  }
+}
+
+export default async function AlbumDetailPage({ params }: AlbumDetailPageProps) {
+  const { slug } = await params;
+  const album = await getAlbumDetail(slug);
+  if (!album) notFound();
 
   return (
     <Container className="w-full min-h-screen mt-20 pt-20 pb-20">
@@ -27,78 +58,36 @@ export default function AlbumDetailPage({ params }: AlbumDetailPageProps) {
         Voltar para Galeria
       </Link>
 
-      {loading ? (
-        <PhotoGridSkeleton />
-      ) : error ? (
-        <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
-          <ImageOff size={28} className="text-black/30" />
-          <p className="text-black/60">Não foi possível carregar este álbum agora.</p>
-          <button
-            type="button"
-            onClick={refetch}
-            className="text-sm font-medium text-[#701513] underline underline-offset-2"
-          >
-            Tentar novamente
-          </button>
-        </div>
-      ) : !album ? (
-        <div className="flex flex-col gap-3 py-20 text-center">
-          <p className="text-black/70 text-lg font-medium">Álbum não encontrado.</p>
-          <Link href="/galeria" className="text-[#701513] underline w-fit mx-auto">
-            Voltar para a galeria
-          </Link>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-8">
-          <div className="flex flex-col gap-1 pb-2">
-            <div className="flex items-center gap-2 border-b-2 border-[#701513] pb-1">
-              <Images size={28} className="text-black shrink-0" />
-              <h1 className="text-xl sm:text-2xl lg:text-3xl tracking-wide font-semibold text-black">
-                {album.title}
-              </h1>
-            </div>
-            {album.description && (
-              <p className="text-black/60 text-base sm:text-lg">{album.description}</p>
-            )}
+      <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-1 pb-2">
+          <div className="flex items-center gap-2 border-b-2 border-[#701513] pb-1">
+            <Images size={28} className="text-black shrink-0" />
+            <h1 className="text-xl sm:text-2xl lg:text-3xl tracking-wide font-semibold text-black">
+              {album.title}
+            </h1>
           </div>
-
-          {album.photos.length === 0 ? (
-            <p className="text-black/50 text-sm">Ainda não há fotos neste álbum.</p>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              {album.photos.map((photo, index) => (
-                <button
-                  key={photo.id}
-                  type="button"
-                  onClick={() => setActiveIndex(index)}
-                  className="aspect-square rounded-xl overflow-hidden bg-neutral-100 shadow-sm relative group block w-full text-left"
-                >
-                  <img
-                    src={photo.url}
-                    alt={photo.description ?? album.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                  {photo.description && (
-                    <span className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent text-white text-xs px-2 pt-4 pb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      {photo.description}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
+          {album.description && (
+            <p className="text-black/60 text-base sm:text-lg whitespace-pre-line">
+              {album.description}
+            </p>
           )}
-
-          {activeIndex !== null && (
-            <PhotoLightbox
-              photos={album.photos}
-              activeIndex={activeIndex}
-              onClose={() => setActiveIndex(null)}
-              onNavigate={setActiveIndex}
-            />
+          {album.event && (
+            <Link
+              href={`/eventos/${album.event.slug}`}
+              className="inline-flex items-center gap-2 w-fit text-[#701513] underline underline-offset-2"
+            >
+              <CalendarDays size={16} />
+              Ver o evento: {album.event.name}
+            </Link>
           )}
         </div>
-      )}
+
+        {album.photos.length === 0 ? (
+          <p className="text-black/60">Ainda não há fotos neste álbum.</p>
+        ) : (
+          <AlbumPhotoGrid photos={album.photos} albumTitle={album.title} />
+        )}
+      </div>
     </Container>
   );
 }

@@ -1,25 +1,23 @@
 export interface AlbumListItem {
-  id: string;
+  id: number;
   slug: string;
   title: string;
-  description: string;
   coverUrl: string;
   photoCount: number;
-  hasEvent: boolean;
 }
 
 export interface AlbumPhotoItem {
-  id: string;
+  id: number;
   url: string;
-  description: string | null;
 }
 
 // Modelo usado pela página de detalhe (/galeria/[slug]).
 export interface AlbumDetail {
-  id: string;
+  id: number;
   slug: string;
   title: string;
   description: string;
-  hasEvent: boolean;
+  event: { name: string; slug: string } | null;
+  coverUrl: string | null; // só para a prévia de compartilhamento
   photos: AlbumPhotoItem[];
 }
