@@ -20,6 +20,7 @@ import {
     Circle,
 } from "lucide-react";
 import { navigation } from "@/data/navigation";
+import { Pastoral } from "@/types/institutional/pastoral";
 
 // Mapeia o título do item de navegação para um ícone lucide correspondente.
 // Ajuste as chaves conforme os títulos exatos usados em @/data/navigation.
@@ -37,8 +38,21 @@ const NAV_ICONS: Record<string, ComponentType<{ size?: number; className?: strin
 
 const getNavIcon = (title: string) => NAV_ICONS[title] ?? Circle;
 
-export default function HeaderComponent() {
+export default function HeaderComponent({ pastorals }: { pastorals: Pastoral[] }) {
     const pathname = usePathname();
+
+    // Sem pastorais (lista vazia ou API fora), "Pastorais" fica como link simples.
+    const items = navigation.map((item) =>
+        item.href === "/pastorais"
+            ? {
+                  ...item,
+                  children: pastorals.map((pastoral) => ({
+                      title: pastoral.name,
+                      href: `/pastorais/${pastoral.slug}`,
+                  })),
+              }
+            : item
+    );
     const [isOpen, setIsOpen] = useState(false);
     const [hideHeader, setHideHeader] = useState(false);
     const [isAtTop, setIsAtTop] = useState(true);
@@ -184,7 +198,7 @@ export default function HeaderComponent() {
             {/* Desktop */}
             <nav className="hidden min-[1050px]:block">
                 <ul className="flex items-center gap-3 lg:gap-5 xl:gap-6">
-                    {navigation.map((item) => {
+                    {items.map((item) => {
                         const hasChildren = !!item.children?.length;
                         const active =
                             pathname === item.href ||
@@ -345,7 +359,7 @@ export default function HeaderComponent() {
 
                 {/* Lista de navegação */}
                 <ul className="flex flex-col px-2 py-2">
-                    {navigation.map((item) => {
+                    {items.map((item) => {
                         const hasChildren = !!item.children?.length;
                         const Icon = getNavIcon(item.title);
                         const active =

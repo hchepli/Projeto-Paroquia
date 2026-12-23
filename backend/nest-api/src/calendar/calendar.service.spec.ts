@@ -72,7 +72,12 @@ describe('CalendarService', () => {
         { id: 2, title: 'Missa A', dateTime: new Date('2026-11-02T22:00:00Z') },
       ]);
       prisma.event.findMany.mockResolvedValue([
-        { id: 7, name: 'Festa', startDate: new Date('2026-11-05T20:00:00Z') },
+        {
+          id: 7,
+          name: 'Festa',
+          slug: 'festa',
+          startDate: new Date('2026-11-05T20:00:00Z'),
+        },
       ]);
 
       const r = await service.findAll(RANGE);
@@ -87,6 +92,7 @@ describe('CalendarService', () => {
         title: 'Festa',
         date: '2026-11-05T20:00:00.000Z',
         type: 'event',
+        slug: 'festa',
       });
     });
 

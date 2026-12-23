@@ -1,5 +1,5 @@
 export interface EventSlide {
-  id: string;
+  id: number;
   slug: string;
   image: string;
   titleLines: string[];

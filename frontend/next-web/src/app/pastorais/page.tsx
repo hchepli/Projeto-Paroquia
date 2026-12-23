@@ -1,9 +1,7 @@
-"use client";
-
 import Link from "next/link";
 import Container from "@/components/layout/Container";
 import { HeartHandshake, ArrowUpRight } from "lucide-react";
-import { usePastorals } from "@/hooks/usePastorals";
+import { getAllPastorals } from "@/services/pastoralService";
 
 interface PastoralCardProps {
     slug: string;
@@ -36,8 +34,8 @@ function PastoralCard({ slug, name, description }: PastoralCardProps) {
     );
 }
 
-export default function Pastorais() {
-    const { data: pastorals, loading } = usePastorals();
+export default async function Pastorais() {
+    const pastorals = await getAllPastorals();
 
     return (
         <Container className="w-full min-h-screen mt-20 pt-20">
@@ -53,20 +51,16 @@ export default function Pastorais() {
                 </p>
             </div>
 
-            {loading || !pastorals ? (
-                <p className="text-black/60 pb-20">Carregando pastorais...</p>
-            ) : (
-                <div className="flex flex-wrap justify-center items-start gap-6 pb-20">
-                    {pastorals.map((pastoral) => (
-                        <PastoralCard
-                            key={pastoral.id}
-                            slug={pastoral.slug}
-                            name={pastoral.name}
-                            description={pastoral.description}
-                        />
-                    ))}
-                </div>
-            )}
+            <div className="flex flex-wrap justify-center items-start gap-6 pb-20">
+                {pastorals.map((pastoral) => (
+                    <PastoralCard
+                        key={pastoral.id}
+                        slug={pastoral.slug}
+                        name={pastoral.name}
+                        description={pastoral.description}
+                    />
+                ))}
+            </div>
         </Container>
     );
 }

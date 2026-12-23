@@ -7,7 +7,7 @@ interface EventListCardProps {
     slug: string;
     name: string;
     description: string;
-    category: string;
+    category: string | null;
     location: string;
     startDate: string;
     image: string;
@@ -51,17 +51,19 @@ export default function EventListCard({
             {/* Conteúdo */}
             <div className="flex flex-1 flex-col gap-2 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                    <span
-                        className={`text-xs font-medium rounded-full px-3 py-1 ${
-                            isPast
-                                ? "bg-gray-200 text-black/50"
-                                : isToday
-                                ? "bg-[#701513] text-white"
-                                : "bg-[#701513]/10 text-[#701513]"
-                        }`}
-                    >
-                        {category}
-                    </span>
+                    {category && (
+                        <span
+                            className={`text-xs font-medium rounded-full px-3 py-1 ${
+                                isPast
+                                    ? "bg-gray-200 text-black/50"
+                                    : isToday
+                                    ? "bg-[#701513] text-white"
+                                    : "bg-[#701513]/10 text-[#701513]"
+                            }`}
+                        >
+                            {category}
+                        </span>
+                    )}
 
                     {isToday && (
                         <span className="flex items-center gap-1 text-xs font-semibold text-[#701513]">

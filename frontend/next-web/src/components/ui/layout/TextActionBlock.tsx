@@ -5,7 +5,7 @@ interface TextActionBlockProps {
   description: string;
   buttonLabel: string;
   buttonVariant?: "primary" | "secondary" | "secondary-dark";
-  onButtonClick?: () => void;
+  href?: string;
 }
 
 export default function TextActionBlock({
@@ -13,7 +13,7 @@ export default function TextActionBlock({
   description,
   buttonLabel,
   buttonVariant = "secondary-dark",
-  onButtonClick,
+  href,
 }: TextActionBlockProps) {
   return (
     <div className="flex flex-col items-center justify-center w-full h-full flex-1 gap-4 sm:gap-5 px-6 sm:px-10 lg:pl-17 lg:pr-0">
@@ -21,9 +21,13 @@ export default function TextActionBlock({
       <p className="text-base sm:text-lg text-black/60 text-center sm:text-justify w-full sm:w-[80%] lg:w-[50%] leading-[1.3] sm:leading-[1.2]">
         {description}
       </p>
-      <Button variant={buttonVariant} onClick={onButtonClick}>
-        {buttonLabel}
-      </Button>
+      {href ? (
+        <Button variant={buttonVariant} href={href} target="_blank" rel="noopener noreferrer">
+          {buttonLabel}
+        </Button>
+      ) : (
+        <Button variant={buttonVariant}>{buttonLabel}</Button>
+      )}
     </div>
   );
 }

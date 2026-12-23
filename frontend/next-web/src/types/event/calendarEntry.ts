@@ -1,19 +1,16 @@
-export type CalendarCategoryKey = "liturgia" | "eventos" | "pastorais";
+export type CalendarCategoryKey = "liturgia" | "eventos";
 
 export interface CalendarCategory {
   key: CalendarCategoryKey;
   label: string;
   color: string;
+  textColor: string;
 }
 
-export type CalendarEntryType = "mass" | "event";
-
 export interface CalendarEntry {
-  id: string;
-  slug: string | null; // presente apenas quando type === "event" (rota /eventos/[slug])
+  key: string; // "mass-1" ou "event-1": ids de missa e de evento podem se repetir
   title: string;
-  start: string; // ISO date string
-  end: string; // ISO date string
+  start: string; // ISO em UTC
   category: CalendarCategoryKey;
-  type: CalendarEntryType;
+  href: string;
 }

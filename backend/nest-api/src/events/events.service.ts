@@ -3,9 +3,11 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
 import { Prisma } from '../../generated/prisma/client';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
@@ -16,10 +18,26 @@ import {
 } from './dto/find-events-query.dto';
 import { generateSlug } from '../common/utils/slug.util';
 import { assertEndNotBeforeStart } from '../common/utils/date-order.util';
+import type { UploadedFileLike } from '../common/utils/image-upload.util';
 import { PaginatedResult } from '../common/interfaces/paginated-result.interface';
+import type { FaqItemDto } from '../sacraments/dto/create-sacrament.dto';
+
+const COVER_FOLDER = 'events';
+
+// Só a capa (isCover) de cada álbum: usada para resolver a capa do evento (RN020).
+const ALBUM_COVER_PHOTO = {
+  photos: { where: { isCover: true }, take: 1, select: { url: true } },
+} satisfies Prisma.AlbumSelect;
+
+const ALBUM_ORDER = [
+  { createdAt: 'asc' },
+  { id: 'asc' },
+] satisfies Prisma.AlbumOrderByWithRelationInput[];
 
 // Campos expostos na leitura pública: sem status, createdAt/updatedAt, massId/categoryId crus
 // e Pastoral só com id/name (sem contato/defaultRole).
+// `coverUrl` aqui é o valor GRAVADO; o service troca pelo resolvido (RN020) antes de responder.
+// `albums` na lista é só para resolver a capa (1 álbum mais antigo que tenha capa) e NÃO sai na resposta.
 const EVENT_PUBLIC_LIST_SELECT = {
   id: true,
   name: true,
@@ -28,16 +46,27 @@ const EVENT_PUBLIC_LIST_SELECT = {
   startDate: true,
   endDate: true,
   location: true,
+  coverUrl: true,
   category: { select: { id: true, name: true } },
   pastoralGroups: {
     select: { pastoralGroup: { select: { id: true, name: true } } },
+  },
+  albums: {
+    where: { photos: { some: { isCover: true } } },
+    orderBy: ALBUM_ORDER,
+    take: 1,
+    select: ALBUM_COVER_PHOTO,
   },
 } satisfies Prisma.EventSelect;
 
 const EVENT_PUBLIC_DETAIL_SELECT = {
   ...EVENT_PUBLIC_LIST_SELECT,
+  faq: true,
   mass: { select: { id: true, title: true, dateTime: true } },
-  albums: { select: { id: true, title: true, slug: true } },
+  albums: {
+    orderBy: ALBUM_ORDER,
+    select: { id: true, title: true, slug: true, ...ALBUM_COVER_PHOTO },
+  },
 } satisfies Prisma.EventSelect;
 
 const EVENT_ADMIN_SELECT = {
@@ -49,6 +78,9 @@ const EVENT_ADMIN_SELECT = {
   updatedAt: true,
   _count: { select: { attendanceConfirmations: true } },
 } satisfies Prisma.EventSelect;
+
+type CoverAlbum = { photos: { url: string }[] };
+type DetailAlbum = CoverAlbum & { id: number; title: string; slug: string };
 
 const MAX_SLUG_ATTEMPTS = 5;
 const SLUG_BASE_MAX = 170; // sobra espaço para o sufixo "-N" dentro dos 180 do banco
@@ -62,15 +94,36 @@ function isUniqueViolation(error: unknown): boolean {
 
 @Injectable()
 export class EventsService {
-  constructor(private readonly prismaService: PrismaService) {}
+  private readonly logger = new Logger(EventsService.name);
+
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly storageService: StorageService,
+  ) {}
 
   // ---------------------------------------------------------------- escrita
 
-  async create(dto: CreateEventDto) {
-    const { pastoralGroupIds, slug, startDate, endDate, ...rest } = dto;
+  async create(dto: CreateEventDto, file?: UploadedFileLike) {
+    assertEndNotBeforeStart(
+      new Date(dto.startDate),
+      dto.endDate ? new Date(dto.endDate) : null,
+    );
+
+    // Sobe a capa só depois da validação barata; se o banco falhar, desfaz o upload.
+    const coverUrl = file ? await this.uploadCover(file) : null;
+    try {
+      return await this.createRecord(dto, coverUrl);
+    } catch (error) {
+      if (coverUrl) await this.discardCover(coverUrl);
+      throw error;
+    }
+  }
+
+  private async createRecord(dto: CreateEventDto, coverUrl: string | null) {
+    const { pastoralGroupIds, slug, startDate, endDate, faq, ...rest } = dto;
     const start = new Date(startDate);
     const end = endDate ? new Date(endDate) : null;
-    assertEndNotBeforeStart(start, end);
+    const faqValue = this.toFaqValue(faq);
 
     const base = this.slugBase(rest.name);
 
@@ -83,15 +136,23 @@ export class EventsService {
         return await this.prismaService.$transaction(async (tx) => {
           await this.assertReferences(tx, rest.massId, rest.categoryId);
           const event = await tx.event.create({
-            data: { ...rest, slug: finalSlug, startDate: start, endDate: end },
+            data: {
+              ...rest,
+              slug: finalSlug,
+              startDate: start,
+              endDate: end,
+              coverUrl,
+              ...(faqValue !== undefined && { faq: faqValue }),
+            },
           });
           if (pastoralGroupIds?.length) {
             await this.syncPastoralGroups(tx, event.id, pastoralGroupIds);
           }
-          return tx.event.findUniqueOrThrow({
+          const row = await tx.event.findUniqueOrThrow({
             where: { id: event.id },
             select: EVENT_ADMIN_SELECT,
           });
+          return this.toAdmin(row);
         });
       } catch (error) {
         if (!isUniqueViolation(error)) throw error;
@@ -105,18 +166,32 @@ export class EventsService {
     );
   }
 
-  async update(id: number, dto: UpdateEventDto) {
-    const { pastoralGroupIds, slug, startDate, endDate, ...rest } = dto;
+  async update(id: number, dto: UpdateEventDto, file?: UploadedFileLike) {
+    const {
+      pastoralGroupIds,
+      slug,
+      startDate,
+      endDate,
+      faq,
+      removeCover,
+      ...rest
+    } = dto;
+    const faqValue = this.toFaqValue(faq);
 
-    try {
-      return await this.prismaService.$transaction(async (tx) => {
+    const newCoverUrl = file ? await this.uploadCover(file) : null;
+    let previousCoverUrl = null as string | null;
+
+    const result = await this.prismaService
+      .$transaction(async (tx) => {
         await this.lockEvent(tx, id);
 
         // endDate >= startDate considerando o que já está salvo (PATCH parcial)
         const current = await tx.event.findUniqueOrThrow({
           where: { id },
-          select: { startDate: true, endDate: true },
+          select: { startDate: true, endDate: true, coverUrl: true },
         });
+        previousCoverUrl = current.coverUrl ?? null;
+
         const finalStart = startDate ? new Date(startDate) : current.startDate;
         const finalEnd =
           endDate === undefined
@@ -132,36 +207,56 @@ export class EventsService {
           await this.syncPastoralGroups(tx, id, pastoralGroupIds);
         }
 
+        // Arquivo novo vence; senão, removeCover limpa; senão, não mexe na capa.
+        const coverData = newCoverUrl
+          ? { coverUrl: newCoverUrl }
+          : removeCover
+            ? { coverUrl: null }
+            : {};
+
         // O slug NÃO é regenerado quando o nome muda (links públicos/SEO estáveis).
         await tx.event.update({
           where: { id },
           data: {
             ...rest,
+            ...coverData,
+            ...(faqValue !== undefined && { faq: faqValue }),
             ...(slug !== undefined && { slug }),
             ...(startDate && { startDate: finalStart }),
             ...(endDate !== undefined && { endDate: finalEnd }),
           },
         });
 
-        return tx.event.findUniqueOrThrow({
+        const row = await tx.event.findUniqueOrThrow({
           where: { id },
           select: EVENT_ADMIN_SELECT,
         });
+        return this.toAdmin(row);
+      })
+      .catch(async (error: unknown) => {
+        if (newCoverUrl) await this.discardCover(newCoverUrl, id);
+        if (isUniqueViolation(error))
+          throw new ConflictException('Já existe um evento com este slug.');
+        throw error;
       });
-    } catch (error) {
-      if (isUniqueViolation(error))
-        throw new ConflictException('Já existe um evento com este slug.');
-      throw error;
+
+    // Trocou ou removeu: apaga o arquivo antigo (depois de o banco confirmar).
+    if ((newCoverUrl || removeCover) && previousCoverUrl) {
+      await this.discardCover(previousCoverUrl, id);
     }
+    return result;
   }
 
   /**
    * RN016: se houver Escalas, exige confirm=true; a cascata (Evento -> Escalas -> Atribuições
    * e Evento -> Confirmações) é do banco, na MESMA transação. FOR UPDATE serializa com o
    * INSERT de Escala. Álbuns ficam avulsos (SET NULL, UC017 4b) e não bloqueiam.
+   * A capa própria é apagada do storage depois do commit (falha vira log, não erro).
    */
   async remove(id: number, confirm = false) {
-    return this.prismaService.$transaction(async (tx) => {
+    let coverUrl: string | null = null;
+
+    const result = await this.prismaService.$transaction(async (tx) => {
       await this.lockEvent(tx, id);
 
       const event = await tx.event.findUnique({
@@ -169,6 +264,7 @@ export class EventsService {
         select: {
           id: true,
           name: true,
+          coverUrl: true,
           schedules: {
             select: {
               id: true,
@@ -198,6 +294,7 @@ export class EventsService {
       }
 
       await tx.event.delete({ where: { id } });
+      coverUrl = event.coverUrl ?? null;
 
       return {
         id: event.id,
@@ -207,6 +304,9 @@ export class EventsService {
         unlinkedAlbums: event.albums,
       };
     });
+
+    if (coverUrl) await this.discardCover(coverUrl, id);
+    return result;
   }
 
   // Mantido por compatibilidade com o front atual. PATCH /events/:id já sincroniza.
@@ -227,13 +327,13 @@ export class EventsService {
 
   // ---------------------------------------------------------------- leitura
 
-  /** Público: só ACTIVE, sem dados internos. */
+  /** Público: só ACTIVE, sem dados internos; coverUrl já resolvida (RN020). */
   async findAllPublic(
     query: FindEventsQueryDto,
   ): Promise<PaginatedResult<unknown>> {
     const { page = 1, limit = 10 } = query;
     const where = this.buildWhere(query, 'ACTIVE');
-    const [data, total] = await Promise.all([
+    const [rows, total] = await Promise.all([
       this.prismaService.event.findMany({
         where,
         orderBy: this.buildOrderBy(query),
@@ -243,10 +343,16 @@ export class EventsService {
       }),
       this.prismaService.event.count({ where }),
     ]);
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return {
+      data: rows.map((r) => this.toPublicList(r)),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
-  /** Admin: todos os status; contagem de confirmações só para quem pode ver (UC036). */
+  /** Admin: todos os status; coverUrl crua + resolvedCoverUrl; confirmações só para quem pode ver (UC036). */
   async findAllAdmin(
     query: FindAdminEventsQueryDto,
     canSeeAttendance: boolean,
@@ -264,7 +370,9 @@ export class EventsService {
       this.prismaService.event.count({ where }),
     ]);
     return {
-      data: rows.map((r) => this.hideAttendance(r, canSeeAttendance)),
+      data: rows.map((r) =>
+        this.hideAttendance(this.toAdmin(r), canSeeAttendance),
+      ),
       total,
       page,
       limit,
@@ -278,7 +386,7 @@ export class EventsService {
       select: EVENT_PUBLIC_DETAIL_SELECT,
     });
     if (!event) throw new NotFoundException('Evento não encontrado');
-    return event;
+    return this.toPublicDetail(event);
   }
 
   async findBySlug(slug: string) {
@@ -287,7 +395,7 @@ export class EventsService {
       select: EVENT_PUBLIC_DETAIL_SELECT,
     });
     if (!event) throw new NotFoundException('Evento não encontrado');
-    return event;
+    return this.toPublicDetail(event);
   }
 
   async findOneAdmin(id: number, canSeeAttendance: boolean) {
@@ -296,10 +404,86 @@ export class EventsService {
       select: EVENT_ADMIN_SELECT,
     });
     if (!event) throw new NotFoundException('Evento não encontrado');
-    return this.hideAttendance(event, canSeeAttendance);
+    return this.hideAttendance(this.toAdmin(event), canSeeAttendance);
+  }
+
+  // ---------------------------------------------------------------- capa (RN020)
+
+  /** Capa do primeiro álbum (mais antigo) que tenha foto marcada como capa. */
+  private firstAlbumCover(albums: CoverAlbum[] | undefined): string | null {
+    return albums?.find((a) => a.photos.length > 0)?.photos[0].url ?? null;
+  }
+
+  /** Lista pública: coverUrl resolvida; `albums` (só para resolver) não sai. */
+  private toPublicList<
+    T extends { coverUrl: string | null; albums: CoverAlbum[] },
+  >(row: T) {
+    const { albums, ...rest } = row;
+    return { ...rest, coverUrl: row.coverUrl ?? this.firstAlbumCover(albums) };
+  }
+
+  /** Detalhe público: coverUrl resolvida; albums só com id/title/slug. */
+  private toPublicDetail<
+    T extends { coverUrl: string | null; albums: DetailAlbum[] },
+  >(row: T) {
+    const { albums, ...rest } = row;
+    return {
+      ...rest,
+      coverUrl: row.coverUrl ?? this.firstAlbumCover(albums),
+      albums: (albums ?? []).map(({ id, title, slug }) => ({
+        id,
+        title,
+        slug,
+      })),
+    };
+  }
+
+  /** Admin: coverUrl CRUA (o gravado, pode ser null) + resolvedCoverUrl (o que o site mostra). */
+  private toAdmin<T extends { coverUrl: string | null; albums: DetailAlbum[] }>(
+    row: T,
+  ) {
+    const { albums, ...rest } = row;
+    return {
+      ...rest,
+      resolvedCoverUrl: row.coverUrl ?? this.firstAlbumCover(albums) ?? null,
+      albums: (albums ?? []).map(({ id, title, slug }) => ({
+        id,
+        title,
+        slug,
+      })),
+    };
   }
 
   // ---------------------------------------------------------------- helpers
+
+  private async uploadCover(file: UploadedFileLike): Promise<string> {
+    // O StorageService valida o CONTEÚDO (RNF008): 400 se não for imagem válida.
+    return this.storageService.uploadFile(
+      file.buffer,
+      COVER_FOLDER,
+      file.originalname,
+      file.mimetype,
+    );
+  }
+
+  // Apaga do storage sem derrubar a request; se falhar, loga para limpeza manual.
+  private async discardCover(url: string, eventId?: number) {
+    await this.storageService
+      .deleteFile(url)
+      .catch((e) =>
+        this.logger.error(
+          `ORPHAN_FILE event=${eventId ?? '-'} url=${url}`,
+          e instanceof Error ? e.stack : String(e),
+        ),
+      );
+  }
+
+  /** undefined = não mexe; null ou [] = limpa; lista = grava só question/answer. */
+  private toFaqValue(faq: FaqItemDto[] | null | undefined) {
+    if (faq === undefined) return undefined;
+    if (faq === null || faq.length === 0) return Prisma.DbNull;
+    return faq.map(({ question, answer }) => ({ question, answer }));
+  }
 
   private buildWhere(
     query: FindEventsQueryDto,

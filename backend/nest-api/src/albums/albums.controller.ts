@@ -35,6 +35,12 @@ export class AlbumsController {
   }
 
   @Public()
+  @Get('slug/:slug')
+  findBySlug(@Param('slug') slug: string) {
+    return this.albumsService.findBySlug(slug);
+  }
+
+  @Public()
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.albumsService.findOne(id);

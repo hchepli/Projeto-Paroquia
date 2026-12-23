@@ -115,6 +115,7 @@ model PastoralGroup {
   defaultRole String?  @map("default_role") @db.VarChar(80)
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
+  slug        String   @unique @db.VarChar(120)
 
   users      User[]
   schedules  Schedule[]
@@ -253,6 +254,8 @@ model Event {
   massId      Int?        @map("missa_id")
   createdAt   DateTime    @default(now()) @map("created_at")
   updatedAt   DateTime    @updatedAt @map("updated_at")
+  coverUrl    String?     @map("cover_url") @db.VarChar(255)
+  faq         Json?       @map("faq")
 
   category Category? @relation(fields: [categoryId], references: [id])
   mass     Mass?      @relation(fields: [massId], references: [id], onDelete: SetNull)
@@ -438,4 +441,28 @@ model AuditLog {
   @@index([entity, entityId], map: "idx_logs_entidade")
   @@index([userId], map: "idx_logs_usuario")
   @@map("logs_auditoria")
+}
+
+// ------------------------------------------------------------
+// MENSAGENS DE CONTATO e NEWSLETTER (formulários públicos do site)
+// LGPD (RNF007): coleta mínima e exclusão a pedido.
+// ------------------------------------------------------------
+model ContactMessage {
+  id        String    @id @default(uuid()) @db.Char(36)
+  name      String    @map("nome") @db.VarChar(150)
+  email     String    @db.VarChar(180)
+  message   String    @map("mensagem") @db.VarChar(2000)
+  readAt    DateTime? @map("lida_em")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([createdAt], map: "idx_mensagens_created_at")
+  @@map("mensagens_contato")
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(uuid()) @db.Char(36)
+  email     String   @unique(map: "uq_newsletter_email") @db.VarChar(180)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("inscritos_newsletter")
 }

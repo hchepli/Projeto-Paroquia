@@ -7,6 +7,8 @@ import {
 import { EventsService } from './events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
+import { Logger } from '@nestjs/common';
+import { StorageService } from '../storage/storage.service';
 
 const p2002 = () =>
   new Prisma.PrismaClientKnownRequestError('unique', {
@@ -52,6 +54,13 @@ describe('EventsService', () => {
     $queryRaw: jest.fn(),
   };
 
+  const storageMock: any = { uploadFile: jest.fn(), deleteFile: jest.fn() };
+  const FILE = {
+    buffer: Buffer.from('x'),
+    mimetype: 'image/png',
+    originalname: 'a.png',
+  };
+
   beforeEach(async () => {
     jest.resetAllMocks();
     prismaMock.$transaction.mockImplementation((cb: any) => cb(prismaMock));
@@ -59,10 +68,14 @@ describe('EventsService', () => {
     prismaMock.event.findMany.mockResolvedValue([]);
     prismaMock.event.create.mockResolvedValue({ id: 1 });
     prismaMock.event.findUniqueOrThrow.mockResolvedValue(detail);
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    storageMock.uploadFile.mockResolvedValue('https://cdn/new.png');
+    storageMock.deleteFile.mockResolvedValue(undefined);
     const module = await Test.createTestingModule({
       providers: [
         EventsService,
         { provide: PrismaService, useValue: prismaMock },
+        { provide: StorageService, useValue: storageMock },
       ],
     }).compile();
     service = module.get(EventsService);
@@ -282,6 +295,245 @@ describe('EventsService', () => {
       const r = await service.remove(1);
       expect(r.unlinkedAlbums).toEqual([{ id: 5, title: 'Fotos' }]);
       expect(prismaMock.event.delete).toHaveBeenCalled();
+    });
+  });
+  describe('capa e FAQ (L3/L5)', () => {
+    const saved = {
+      startDate: new Date('2026-06-20T18:00:00.000Z'),
+      endDate: null,
+      coverUrl: null,
+    };
+
+    it('create com imagem grava coverUrl e não apaga o upload', async () => {
+      await service.create(createDto, FILE);
+      expect(storageMock.uploadFile.mock.calls[0][1]).toBe('events');
+      expect(prismaMock.event.create.mock.calls[0][0].data.coverUrl).toBe(
+        'https://cdn/new.png',
+      );
+      expect(storageMock.deleteFile).not.toHaveBeenCalled();
+    });
+
+    it('create sem imagem não chama o storage', async () => {
+      await service.create(createDto);
+      expect(storageMock.uploadFile).not.toHaveBeenCalled();
+    });
+
+    it('create: se o banco falha, desfaz o upload e propaga o erro', async () => {
+      prismaMock.event.create.mockRejectedValue(new Error('db'));
+      await expect(service.create(createDto, FILE)).rejects.toThrow('db');
+      expect(storageMock.deleteFile).toHaveBeenCalledWith(
+        'https://cdn/new.png',
+      );
+    });
+
+    it('create: falha no deleteFile do rollback não troca o erro original', async () => {
+      prismaMock.event.create.mockRejectedValue(new Error('db'));
+      storageMock.deleteFile.mockRejectedValue(new Error('storage off'));
+      await expect(service.create(createDto, FILE)).rejects.toThrow('db');
+    });
+
+    it('create: validação (400) também desfaz o upload', async () => {
+      prismaMock.mass.findUnique.mockResolvedValue(null);
+      await expect(
+        service.create({ ...createDto, massId: 99 }, FILE),
+      ).rejects.toThrow(BadRequestException);
+      expect(storageMock.deleteFile).toHaveBeenCalledWith(
+        'https://cdn/new.png',
+      );
+    });
+
+    it('create: faq vira [{question, answer}] e lista vazia vira DbNull', async () => {
+      await service.create({
+        ...createDto,
+        faq: [{ question: 'q', answer: 'a', extra: 1 } as any],
+      });
+      expect(prismaMock.event.create.mock.calls[0][0].data.faq).toEqual([
+        { question: 'q', answer: 'a' },
+      ]);
+      prismaMock.event.create.mockClear();
+      await service.create({ ...createDto, faq: [] });
+      expect(prismaMock.event.create.mock.calls[0][0].data.faq).toBe(
+        Prisma.DbNull,
+      );
+    });
+
+    it('update com imagem nova troca a capa e apaga a antiga depois do commit', async () => {
+      prismaMock.event.findUniqueOrThrow
+        .mockResolvedValueOnce({ ...saved, coverUrl: 'https://cdn/old.png' })
+        .mockResolvedValueOnce(detail);
+      await service.update(1, { name: 'x' }, FILE);
+      expect(prismaMock.event.update.mock.calls[0][0].data.coverUrl).toBe(
+        'https://cdn/new.png',
+      );
+      expect(storageMock.deleteFile).toHaveBeenCalledWith(
+        'https://cdn/old.png',
+      );
+    });
+
+    it('update com removeCover limpa a coluna e apaga o arquivo', async () => {
+      prismaMock.event.findUniqueOrThrow
+        .mockResolvedValueOnce({ ...saved, coverUrl: 'https://cdn/old.png' })
+        .mockResolvedValueOnce(detail);
+      await service.update(1, { removeCover: true });
+      expect(prismaMock.event.update.mock.calls[0][0].data.coverUrl).toBeNull();
+      expect(prismaMock.event.update.mock.calls[0][0].data).not.toHaveProperty(
+        'removeCover',
+      );
+      expect(storageMock.deleteFile).toHaveBeenCalledWith(
+        'https://cdn/old.png',
+      );
+    });
+
+    it('update sem imagem nem removeCover não mexe na capa', async () => {
+      prismaMock.event.findUniqueOrThrow
+        .mockResolvedValueOnce({ ...saved, coverUrl: 'https://cdn/old.png' })
+        .mockResolvedValueOnce(detail);
+      await service.update(1, { name: 'x' });
+      expect(prismaMock.event.update.mock.calls[0][0].data).not.toHaveProperty(
+        'coverUrl',
+      );
+      expect(storageMock.deleteFile).not.toHaveBeenCalled();
+    });
+
+    it('update: se o banco falha, apaga só o upload novo (a antiga fica)', async () => {
+      prismaMock.event.findUniqueOrThrow.mockResolvedValueOnce({
+        ...saved,
+        coverUrl: 'https://cdn/old.png',
+      });
+      prismaMock.event.update.mockRejectedValue(new Error('db'));
+      await expect(service.update(1, { name: 'x' }, FILE)).rejects.toThrow(
+        'db',
+      );
+      expect(storageMock.deleteFile).toHaveBeenCalledTimes(1);
+      expect(storageMock.deleteFile).toHaveBeenCalledWith(
+        'https://cdn/new.png',
+      );
+    });
+
+    it('update: faq null limpa (DbNull); ausente não mexe', async () => {
+      prismaMock.event.findUniqueOrThrow
+        .mockResolvedValueOnce(saved)
+        .mockResolvedValueOnce(detail);
+      await service.update(1, { faq: null });
+      expect(prismaMock.event.update.mock.calls[0][0].data.faq).toBe(
+        Prisma.DbNull,
+      );
+      prismaMock.event.update.mockClear();
+      prismaMock.event.findUniqueOrThrow
+        .mockResolvedValueOnce(saved)
+        .mockResolvedValueOnce(detail);
+      await service.update(1, { name: 'y' });
+      expect(prismaMock.event.update.mock.calls[0][0].data).not.toHaveProperty(
+        'faq',
+      );
+    });
+
+    it('remove apaga a capa própria do storage; falha de storage não derruba', async () => {
+      prismaMock.event.findUnique.mockResolvedValue({
+        id: 1,
+        name: 'Festa',
+        coverUrl: 'https://cdn/old.png',
+        schedules: [],
+        albums: [],
+        _count: { attendanceConfirmations: 0 },
+      });
+      storageMock.deleteFile.mockRejectedValue(new Error('storage off'));
+      const r = await service.remove(1);
+      expect(r.id).toBe(1);
+      expect(storageMock.deleteFile).toHaveBeenCalledWith(
+        'https://cdn/old.png',
+      );
+    });
+
+    it('remove NÃO apaga a capa se a exclusão foi barrada (409)', async () => {
+      prismaMock.event.findUnique.mockResolvedValue({
+        id: 1,
+        name: 'Festa',
+        coverUrl: 'https://cdn/old.png',
+        schedules: [
+          {
+            id: 's1',
+            pastoralGroup: { id: 2, name: 'L' },
+            _count: { assignments: 1 },
+          },
+        ],
+        albums: [],
+        _count: { attendanceConfirmations: 0 },
+      });
+      await expect(service.remove(1)).rejects.toThrow(ConflictException);
+      expect(storageMock.deleteFile).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resolução da capa (RN020)', () => {
+    const albumCover = (url: string) => ({ photos: [{ url }] });
+
+    it('público/lista: coverUrl própria vence; sem ela usa a capa do álbum; sem nada, null', async () => {
+      prismaMock.event.count.mockResolvedValue(3);
+      prismaMock.event.findMany.mockResolvedValue([
+        { id: 1, coverUrl: 'own.png', albums: [albumCover('alb.png')] },
+        { id: 2, coverUrl: null, albums: [albumCover('alb.png')] },
+        { id: 3, coverUrl: null, albums: [] },
+      ]);
+      const r: any = await service.findAllPublic({});
+      expect(r.data.map((e: any) => e.coverUrl)).toEqual([
+        'own.png',
+        'alb.png',
+        null,
+      ]);
+      expect(r.data[0]).not.toHaveProperty('albums');
+    });
+
+    it('lista pública busca no máximo 1 álbum com capa, o mais antigo (sem N+1)', async () => {
+      prismaMock.event.count.mockResolvedValue(0);
+      await service.findAllPublic({});
+      const albums = prismaMock.event.findMany.mock.calls[0][0].select.albums;
+      expect(albums.take).toBe(1);
+      expect(albums.where).toEqual({ photos: { some: { isCover: true } } });
+      expect(albums.orderBy).toEqual([{ createdAt: 'asc' }, { id: 'asc' }]);
+    });
+
+    it('detalhe público: pula álbum sem capa, usa o mais antigo COM capa; albums sai sem fotos', async () => {
+      prismaMock.event.findFirst.mockResolvedValue({
+        id: 1,
+        coverUrl: null,
+        faq: [{ question: 'q', answer: 'a' }],
+        albums: [
+          { id: 1, title: 'A', slug: 'a', photos: [] },
+          { id: 2, title: 'B', slug: 'b', photos: [{ url: 'b.png' }] },
+        ],
+      });
+      const r: any = await service.findBySlug('x');
+      expect(r.coverUrl).toBe('b.png');
+      expect(r.albums).toEqual([
+        { id: 1, title: 'A', slug: 'a' },
+        { id: 2, title: 'B', slug: 'b' },
+      ]);
+      expect(r.faq).toHaveLength(1);
+    });
+
+    it('admin: coverUrl CRUA (null) + resolvedCoverUrl do álbum', async () => {
+      prismaMock.event.findUnique.mockResolvedValue({
+        id: 1,
+        coverUrl: null,
+        _count: { attendanceConfirmations: 0 },
+        albums: [{ id: 2, title: 'B', slug: 'b', photos: [{ url: 'b.png' }] }],
+      });
+      const r: any = await service.findOneAdmin(1, true);
+      expect(r.coverUrl).toBeNull();
+      expect(r.resolvedCoverUrl).toBe('b.png');
+    });
+
+    it('admin: com capa própria os dois coincidem', async () => {
+      prismaMock.event.findUnique.mockResolvedValue({
+        id: 1,
+        coverUrl: 'own.png',
+        _count: { attendanceConfirmations: 0 },
+        albums: [],
+      });
+      const r: any = await service.findOneAdmin(1, true);
+      expect(r.coverUrl).toBe('own.png');
+      expect(r.resolvedCoverUrl).toBe('own.png');
     });
   });
 

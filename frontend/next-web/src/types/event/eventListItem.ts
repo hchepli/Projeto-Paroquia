@@ -1,13 +1,11 @@
-import { EventRecordStatus } from "./event";
-
 export type EventStatus = "past" | "today" | "future";
 
 export interface EventListItem {
-  id: string;
+  id: number;
   slug: string;
   name: string;
   description: string;
-  category: string;
+  category: string | null;
   location: string;
   startDate: string; // ISO date string
   endDate: string | null;
@@ -15,37 +13,38 @@ export interface EventListItem {
   status: EventStatus;
 }
 
-// FAQ do evento — não faz parte do RF05 original; adicionado como
-// complemento simples para a página de detalhe. Estrutura de dados
-// definitiva (mock vs. cadastrável no admin) ainda em aberto.
 export interface EventFaqItem {
   question: string;
   answer: string;
 }
 
-export interface EventPhotoItem {
-  id: string;
-  url: string;
-  description: string | null;
+// Álbum vinculado ao evento. As fotos ficam na página do álbum (/galeria/[slug]).
+export interface EventAlbumItem {
+  id: number;
+  title: string;
+  slug: string;
 }
 
-// Modelo usado pela página de detalhe (/eventos/[id]).
-// Reaproveita os mesmos campos do EventListItem e adiciona o que é
-// específico da página de detalhe (fotos da galeria vinculadas ao
-// evento - RF08 - e FAQ).
+// Modelo usado pela página de detalhe (/eventos/[slug]).
 export interface EventDetail {
-  id: string;
+  id: number;
   slug: string;
   name: string;
   description: string;
-  category: string;
+  category: string | null;
   location: string;
   startDate: string;
   endDate: string | null;
   image: string;
+  hasOwnImage: boolean; // false = está usando a imagem padrão do site
   status: EventStatus; // calculado (passado/hoje/futuro) a partir das datas
-  recordStatus: EventRecordStatus; // ATIVO/CANCELADO (coluna eventos.status no schema)
-  gallery: EventPhotoItem[];
+  albums: EventAlbumItem[];
   faq: EventFaqItem[];
   whatsappHref: string;
+}
+
+export interface EventListPage {
+  items: EventListItem[];
+  page: number;
+  totalPages: number;
 }

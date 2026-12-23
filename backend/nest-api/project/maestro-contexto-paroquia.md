@@ -1,122 +1,168 @@
 # MAESTRO — Índice de Contexto do Projeto Paroquial
 
-> Este é o ÚNICO arquivo que deve ser aberto no início de cada conversa.
-> Ele resume o que já está decidido e diz QUAL outro arquivo abrir (e só
-> ele) quando surgir uma dúvida específica. Não abrir os outros 4 arquivos
-> "por precaução" — só quando este documento apontar pra eles.
+> Primeiro arquivo a abrir em toda conversa. Resume o que já está decidido
+> e aponta QUAL outro arquivo abrir (só ele) quando surgir dúvida específica.
+> Se este maestro e um arquivo de origem conflitarem, o de origem vence,
+> mas o conflito deve ser sinalizado para atualizar o maestro.
+> Última revisão: 19/12/2026 (antes do Dia 0 do roadmap-next-web-api).
 
 ---
 
-## 1. Stack (resumo — não precisa abrir nada pra confirmar isso)
+## 1. Repositório, branches e stack
 
-- **Front-end:** Next.js (público + admin, mesmo projeto/padrão)
-- **Back-end:** NestJS (repo: `hchepli/nest-api`) — considerado confirmado
-  nesta fase (roadmap já trata como fechado; se algo indicar mudança, avisar)
-- **Banco real:** PostgreSQL via Prisma (`schema.prisma`)
-- **Banco de referência visual:** `schema_modelagem_mysql.sql` (só pra
-  modelagem/EER — não é o banco real, é espelho pra visualização)
+- **Monorepo:** `hchepli/Projeto-Paroquia`
+  - `backend/nest-api` — NestJS
+  - `frontend/next-admin` — painel admin (Next.js)
+  - `frontend/next-web` — site público (Next.js)
+- **Branches:** `dev` = trabalho; `main` = produção. Um PR por Dia, CI verde.
+- **Banco real:** PostgreSQL via Prisma. **A verdade é o `schema.prisma`.**
+- **`schema_modelagem_mysql.sql` está DESATUALIZADO** (só referência visual).
+  Diferenças conhecidas: Schedule com `pastoral_id` NOT NULL; Volunteer com
+  `pastoral_id`; Pastoral com `default_role`; tabelas `missa_templates` e
+  `missa_template_skips`; Mass com `generated_from_template_id` e
+  `template_occurrence_at`; AuditLog com `rotulo`; unique
+  (evento, contato) em confirmações de presença. Não usar o .sql para decidir nada.
+- **Convenções de trabalho:** relatório/plano ANTES de alterar; pedir os
+  arquivos reais; código como texto com o caminho; PowerShell (`curl.exe`,
+  função `dc`, logs com `--since`); commits `verbo(repo): frase`; arquivos em LF;
+  uma etapa por vez; decisão em aberto = prós/contras e AGUARDAR.
 
 ---
 
-## 2. Entidades do sistema e onde cada uma vive
+## 2. Entidades e endpoints
 
-| Entidade | Contexto geral | Regras (RF/RNF/RN) | Casos de uso | Schema (.sql) |
+Nomes de endpoint em inglês; modelos Prisma em inglês mapeados para tabelas em português.
+
+| Entidade | Endpoint | Tabela | RF / RN | UC |
 |---|---|---|---|---|
-| Usuário / Cargo | contexto §4.1 | RF001-005, RN004-006 | UC001-007 | `usuarios`, `cargos`, `permissoes` |
-| Voluntário | contexto §4.4 | RF006, RN009 | UC008-010 | `voluntarios` (+ `pastoralGroupId` — ver roadmap Bloco 1) |
-| Missa | contexto §3.3/§4.2 | RF009, RF011, RN002 | UC011-014 | `missas` |
-| Evento | contexto §3.4/§4.3 | RF010-012, RN002-003, RN012 | UC015-019 | `eventos`, `confirmacoes_presenca` |
-| Escala | contexto §4.4 | RF007-008, RN007-008, RN016 | UC020-023 | `escalas`, `escala_atribuicoes` |
-| Comunicado | contexto §3.2/§4.5 | RF013 | UC024-026 | `comunicados` |
-| Galeria (Álbum/Foto) | contexto §3.6/§4.5 | RF014-017, RN003, RN010 | UC027-030 | `albuns`, `fotos` |
-| Sacramento | contexto §3.5/§4.5 | RF018 | UC031-032 | `sacramentos` |
-| Pastoral | contexto §3.7/§4.5 | RF019, RN006 | UC033-034 | `pastorais` |
-| Contatos/Sobre Nós | contexto §3.9/§3.8 | RF023, RN011 | UC037 | não tem tabela (hardcoded no front) |
-| Doações/Campanhas | fora de escopo MVP | RF020-022, RN013 | — | não existe ainda (Fase 2) |
-| Área do Paroquiano | fora de escopo MVP | RF024, RN014 | — | não existe ainda (Fase 4) |
+| Usuário / Cargo / Permissão | `/users`, `/roles` | `usuarios`, `cargos`, `permissoes` | RF001-005, RN004-006 | UC001-007 |
+| Voluntário (1:N com Pastoral) | `/volunteers` | `voluntarios` | RF006, RN009 | UC008-010 |
+| Pastoral | `/pastoral-groups` | `pastorais` | RF019, RN006 | UC033-034 |
+| Missa + Missa Recorrente | `/masses` | `missas`, `missa_templates`, `missa_template_skips` | RF009, RF011, RN002 | UC011-014 |
+| Evento | `/events` | `eventos` | RF010-012, RN002-003, RN012 | UC015-019 |
+| Pastorais em Missa/Evento (N:N) | dentro de masses/events | `missa_pastorais`, `evento_pastorais` | RN017 | — |
+| Escala + atribuições | `/schedules` | `escalas`, `escala_atribuicoes` | RF007-008, RN007-008, RN016 | UC020-023 |
+| Garantir Presença | `/attendance-confirmations` | `confirmacoes_presenca` | RF012, RN012 | UC035-036 |
+| Aviso (no back: Announcement) | `/announcements` | `comunicados` | RF013 | UC024-026 |
+| Categoria | (usada por eventos e avisos) | `categorias` | — | — |
+| Álbum / Foto | `/albums`, `/photos` | `albuns`, `fotos` | RF014-017, RN003, RN010 | UC027-030 |
+| Sacramento | `/sacraments` | `sacramentos` | RF018 | UC031-032 |
+| Calendário | `/calendar` (inclui PDF, só admin) | — | RF011 | — |
+| Auditoria | interceptor global + `@Auditable` | `logs_auditoria` | RNF011 | — |
+| Storage de imagens | `StorageService` (Cloudinary; R2 suportado) | — | RNF008 | — |
+| Contatos / Sobre Nós | — | sem tabela (hardcoded no web) | RF023, RN011 | UC037 |
+| Doações / Campanhas | — | não existe (Fase 2) | RF020-022, RN013 | — |
+| Área do Paroquiano | — | não existe (Fase 4) | RF024, RN014 | — |
+
+**Schema que muda no Dia 0 (ainda NÃO aplicado):** `PastoralGroup.slug`,
+`Event.coverUrl`, `Event.faq` (Json?). Depois do PR, mover esta nota para a tabela acima.
 
 ---
 
-## 3. Mapa de decisão — "tenho dúvida sobre X, abro qual arquivo?"
+## 3. Onde olhar quando tiver dúvida
 
-| Dúvida é sobre... | Abrir |
+| Dúvida sobre... | Abrir |
 |---|---|
-| Nome de tabela, coluna, tipo de campo, FK, constraint | `schema_modelagem_mysql.sql` |
-| Se uma regra é validada no banco ou no service | `schema_modelagem_mysql.sql` (tem comentários explícitos disso) |
-| Se algo está no MVP ou em fase futura | Seção 6 deste maestro primeiro; se não bastar, `Requisitos_e_Regras_de_Negocio` |
-| Fluxo passo a passo de uma ação (ex: "o que acontece ao remover X") | `casos-de-uso-sistema-paroquial.md` |
-| Quem pode fazer o quê (permissão por cargo) | Seção 5 deste maestro primeiro; se faltar detalhe, `Requisitos_e_Regras_de_Negocio` |
-| Visão geral de página do site público (o que ela mostra) | `contexto-projeto-paroquia.md` |
-| O que já foi decidido/travado no desenvolvimento atual, próximo passo | `roadmap-consolidado-pos-modulos.md` |
-| Código real existente (controller, service, dto) | Perguntar ao usuário — ele cola o arquivo, não está em nenhum doc do projeto |
-
-Regra geral: comece por este maestro. Só abra o arquivo apontado na tabela
-acima se a resposta não estiver nas seções 4-7 abaixo.
+| Tabela, coluna, tipo, FK, constraint | `schema.prisma` (colar do repo; não confiar no .sql) |
+| MVP ou fase futura | Seção 7 deste maestro; depois `Requisitos_e_Regras_de_Negocio` |
+| Fluxo passo a passo ("o que acontece ao remover X") | `casos-de-uso-sistema-paroquial.md` |
+| Permissão por cargo | Seção 5 deste maestro; depois `Requisitos_e_Regras_de_Negocio` |
+| O que cada página pública mostra | `contexto-projeto-paroquia.md` |
+| Produção / VPS / deploy | `roadmap-producao-vps.md` |
+| Ligação do site público com a API | `roadmap-next-web-api.md` |
+| Código real (controller, service, DTO) | Perguntar ao usuário; ele cola o arquivo |
 
 ---
 
-## 4. Regras de Negócio mais citadas (cheat sheet — não precisa abrir o RN doc)
+## 4. Regras de negócio (cheat sheet)
 
-- **RN002** — Missa e Evento são entidades separadas; vínculo opcional entre elas.
-- **RN003** — Álbum pode ser avulso ou vinculado a Evento.
-- **RN006** — Coordenador de Pastoral está vinculado a exatamente 1 Pastoral (1:N).
-- **RN007** — Escala vincula a Missa OU Evento, nunca ambos, nunca nenhum (validado em SERVICE, não em constraint de banco).
-- **RN008** — Relatório de Escala: Admin Geral/Secretaria veem tudo; Coordenador só da própria pastoral.
-- **RN009** — Voluntário não é usuário, não tem login.
-- **RN010** — 1 Foto pertence a exatamente 1 Álbum; capa única validada em SERVICE.
-- **RN011** — Contatos/Sobre Nós são hardcoded, sem CRUD.
-- **RN012** — "Garantir Presença" é só informativo, não reserva lugar.
-- **RN013/RN014** — Doações e Área do Paroquiano fora do escopo atual (Fase 2 e Fase 4).
-- **RN016** — Excluir Missa/Evento com Escala vinculada exige aviso + confirmação extra (cascata).
-- **RN017 (proposta, ainda não em produção no schema.prisma real)** — Missa/Evento pode ter várias Pastorais vinculadas (N:N); Coordenador só escala se sua Pastoral estiver entre as vinculadas. Ver Bloco 3 do roadmap.
+- **RN002** Missa e Evento são entidades separadas; vínculo opcional.
+- **RN003** Álbum avulso ou vinculado a Evento.
+- **RN006** Coordenador de Pastoral tem exatamente 1 Pastoral.
+- **RN007** Escala vincula a Missa OU Evento (validado em SERVICE, sem CHECK no banco).
+- **RN008** Relatório de Escala: Admin Geral/Secretaria veem tudo; Coordenador só a própria pastoral.
+- **RN009** Voluntário não é usuário.
+- **RN010** 1 Foto em 1 Álbum; capa única validada em SERVICE.
+- **RN011** Contatos/Sobre Nós hardcoded.
+- **RN012** Garantir Presença é só informativo.
+- **RN013/RN014** Doações (Fase 2) e Área do Paroquiano (Fase 4) fora do escopo.
+- **RN016** Excluir Missa/Evento com Escala exige aviso + confirmação extra (cascata).
+- **RN017 (EM PRODUÇÃO no schema)** Missa/Evento têm várias Pastorais (N:N); Coordenador só escala se sua Pastoral estiver entre as vinculadas. Schedule tem `pastoralGroupId` obrigatório e unique por (Missa|Evento + Pastoral).
 
----
-
-## 5. Cargos e permissões (resumo)
-
-- **Admin Geral** — acesso total.
-- **Secretaria** — comunicados, eventos, missas, calendário, sacramentos, galeria. Sem gestão de usuários nem escalas de outras pastorais (mas pode tudo em Escalas de modo geral, conforme UC020-023).
-- **Coordenador de Pastoral** — restrito à própria Pastoral (conteúdo + escalas). RN006.
-- **Visitante** — site público, sem login.
+**Propostas de RN nova (formalizar no documento de RN; números sugeridos):**
+- **RN018 — Convite de Coordenador:** Padre/Secretaria escolhe a Pastoral e gera link individual, de uso único e com validade (prazo a definir); o coordenador informa nome, e-mail e senha. Pendente: definir qual cargo o padre usa no sistema.
+- **RN019 — PDF do Calendário:** contém só a programação (sem nomes escalados); gerado apenas pelo admin; sem opção no next-web. (Já implementado; falta formalizar a RN e confirmar quais cargos geram.)
+- **RN020 — Capa do Evento:** `coverUrl` do evento tem prioridade; se vazio, usa a capa do álbum vinculado (o mais antigo por `createdAt` com capa); se nada, o web usa imagem padrão. Resolvida no service, nada gravado. (Decidida no Dia 0, ainda não implementada.)
 
 ---
 
-## 6. O que está fora do MVP atual (não implementar sem confirmar)
+## 5. Cargos e permissões
 
-- Doações / Campanhas de Arrecadação (Fase 2)
-- Área de acesso do fiel/paroquiano, incluindo login/cadastro público (Fase 4)
-- 2FA no login do admin (fase futura — MVP é login simples)
-- Cadastro público de paroquiano (não existe, exceto "Garantir Presença", que é leve e sem login)
-
----
-
-## 7. Status atual do desenvolvimento (roadmap)
-
-- Pré-requisito: Blocos 1-3 do `roadmap-admin-modulos.md` (Calendário, Comunidade, Escalas) — **considerar concluídos**.
-- Roadmap ativo: `roadmap-consolidado-pos-modulos.md`, com 9 blocos:
-  1. Voluntário ↔ Pastoral (1:N)
-  2. Auditoria automática (AuditLog)
-  3. Vínculo Pastoral em Missa/Evento (RN017 proposta)
-  4. Card "Pendentes" em Escalas (depende do 3)
-  5. Missas Recorrentes (isolado)
-  6. Edição de Missa/Evento pelo Calendário
-  7. Páginas de gestão dedicadas (Galeria, Eventos, Comunicados)
-  8. Fechar cards restantes do Painel Admin (depende de 2 e 4)
-  9. Modais → Páginas completas (por último)
-- Decisões travadas (não reabrir sem avisar): ver seção "Decisões já travadas"
-  do roadmap-consolidado — resumo: Voluntário é 1:N com Pastoral (não N:N),
-  Auditoria via interceptor global + decorator `@Auditable`, Missas
-  Recorrentes geradas fisicamente via "carona" no GET /calendar (sem cron).
-- **Bloco/Dia em execução agora:** _(atualizar aqui manualmente a cada sessão,
-  me diga em qual Bloco/Dia estamos)_
+- **Admin Geral:** acesso total.
+- **Secretaria:** comunicados/avisos, eventos, missas, calendário, sacramentos, galeria; escalas (UC020-023); sem gestão de usuários.
+- **Coordenador de Pastoral:** restrito à própria Pastoral (conteúdo, voluntários e escalas). RN006.
+- **Visitante:** site público, sem login.
+- **Em aberto:** qual cargo o padre usa no sistema (ligado à RN018).
 
 ---
 
-## 8. Como manter este arquivo útil
+## 6. Fora do MVP atual (não implementar sem confirmar)
 
-- Sempre que uma decisão nova for travada (RN nova, mudança de cargo,
-  campo novo confirmado), atualizar a seção correspondente aqui — não só
-  no arquivo de origem.
-- Se este maestro e um arquivo de origem conflitarem, o arquivo de origem
-  vence (este é resumo, não substitui os documentos), mas o conflito deve
-  ser sinalizado pra atualizar o maestro.
+- Doações / Campanhas (Fase 2) — começar por levantamento com o padre (etapa 7).
+- Área do paroquiano e cadastro público (Fase 4).
+- 2FA no login (fase futura; MVP é login simples).
+- Newsletter e formulário de Contato que "envia" (sem endpoint hoje; ver L7 do roadmap do web).
+
+---
+
+## 7. Status e decisões de produção
+
+### Roadmaps
+- **Ativos:** `roadmap-producao-vps.md` (Fase A concluída; **Fase B pendente, só no final**) e `roadmap-next-web-api.md` (Etapa 3, **Dia 0 amanhã**).
+- **Pausados (retomar depois do go-live):** `roadmap-backend-pratico-revisao-modulos.md` (Bloco 3 em diante) e `roadmap-refacao-front-admin.md` (Fase 3 em diante). **Conferir** quais ainda valem.
+- **Descontinuados e removidos do projeto:** consolidado-pos-modulos, admin-modulos, revisao-qualidade-e-paginas, upload-fotos, schedule-aninhado. Não citar.
+
+### Etapas
+1. PDF do Calendário — **concluída**.
+2. Teste com 1 mês real pelas telas, 3 cargos — **conferir status**. A parte "R2 nas imagens" foi **adiada** (ver decisões).
+3. next-web ligado ao backend — **em andamento (Dia 0)**.
+4. Demonstração ao padre — pendente.
+5. Fase B (VPS, domínio, HTTPS, deploy com rollback, backup offsite testado, monitor, go-live) — pendente.
+6. Esqueci a senha, convite de coordenador (RN018), serviço de e-mail a escolher — pendente.
+7. Fase 2 dos requisitos (doações) — pendente.
+
+### Decisões travadas
+- **VPS:** a Oracle Free **não está disponível para pessoa física no Brasil**; **provedor e tamanho em aberto** (opções pagas com prós/contras na Fase B, Bloco 4). VPS dedicada, Caddy no mesmo compose.
+- **Domínio:** em aberto (ver com o padre).
+- **Imagens:** **permanecem no Cloudinary por ora**; migrar para R2 só depois. `IMAGE_HOSTS` do web segue Cloudinary.
+- **Backup offsite:** R2, bucket privado separado, token próprio, dump criptografado (continua valendo).
+- **API só interna**; Postgres do projeto; imagens Docker no GHCR; alertas por e-mail; demonstração no notebook.
+- **E-mail transacional:** serviço a escolher na etapa 6.
+- **"Comunicados" → "Avisos" só no front.** Admin já renomeado; **falta o web**. Back, banco e endpoints seguem `Announcement`/`/announcements`.
+- **Slug de Pastoral:** fixo (não muda ao renomear). Conferir no código se Eventos/Sacramentos regeneram no update e alinhar.
+
+### Decisões do Dia 0 do web (L1-L6, travadas, sem código ainda)
+- **L1** `slug` em Pastoral; migration gera slug das existentes a partir do nome.
+- **L2** `GET /albums/slug/:slug` já com fotos; remover `description` de foto no web.
+- **L3** `Event.coverUrl` com upload pelo `StorageService` (padrão de Avisos); fallback para capa do álbum; senão imagem padrão do web.
+- **L4** itens `type: 'event'` do calendário ganham `slug`; só 2 cores (missa = liturgia, evento = eventos); "pastorais" depois.
+- **L5** `Event.faq` (Json?), mesmo formato e validador do Sacramento (`[{question, answer}]`); sem FAQ, a seção não aparece no web.
+- **L6** evento cancelado segue 404 no público.
+- `GET /pastoral-groups` público: só `id, name, description, contact` + `slug`, sem coordenadores nem voluntários.
+
+### Divisão de trabalho no roadmap do web
+- **Henrique (depende do Dia 0):** Dia 0, header de pastorais (Dia 1), Dia 2 Pastorais, Dias 3, 4, 5, 6 e a limpeza do Dia 7.
+- **Lucas (independente):** Dia 1 (base: `lib/api.ts`, `utils/date.ts`, mappers + Vitest, `error.tsx`/`not-found.tsx`, `NEST_API_URL`) exceto header; Dia 2 só Sacramentos; Dia 7 parte de Contato/Sobre Nós (sem apagar `src/data/**`).
+- **Lucas não toca:** `schema.prisma`, migrations, `events/*`, `albums/*`, `pastoral-groups/*`, `calendar/*` no back.
+- **Henrique não toca:** `lib/api.ts`, `utils/date.ts` e arquivos de Sacramentos no web até o PR do Lucas entrar na `dev`.
+
+### Bloco/Dia em execução agora
+**Etapa 3 — Dia 0 do `roadmap-next-web-api.md` (só back).** _(atualizar a cada sessão)_
+
+---
+
+## 8. Como manter este arquivo
+
+- Ao travar decisão nova (RN, cargo, campo, infra), atualizar a seção correspondente aqui.
+- Após o PR do Dia 0: atualizar a seção 2 (schema), a seção 4 (RN020 implementada) e a 7 (status).
+- Formalizar RN018, RN019 e RN020 no documento de Requisitos e Regras de Negócio.

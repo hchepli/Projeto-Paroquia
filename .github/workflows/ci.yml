@@ -184,6 +184,7 @@ jobs:
           cache-dependency-path: frontend/next-web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
 
   # ----------------------------------------------------------
@@ -211,7 +212,7 @@ jobs:
         run: |
           for ambiente in local prod; do
             docker run --rm -v "$PWD/infra/caddy:/etc/caddy:ro" \
-              -e SITE_ADDRESS=admin.exemplo.com.br -e CADDY_ENV="$ambiente" \
+              -e SITE_ADDRESS=admin.exemplo.com.br -e SITE_WEB_ADDRESS=www.exemplo.com.br -e CADDY_ENV="$ambiente" \
               caddy:2 caddy validate --config /etc/caddy/Caddyfile
           done
 
@@ -220,11 +221,11 @@ jobs:
   # Na main publica por digest; o job "manifest" junta as duas.
   # ----------------------------------------------------------
   images:
-    needs: [changes, back, banco, admin]
+    needs: [changes, back, banco, admin, web]
     # roda se algo mudou e nenhum job anterior falhou (pular != falhar)
     if: >-
       always() && !failure() && !cancelled() &&
-      (needs.changes.outputs.back == 'true' || needs.changes.outputs.admin == 'true')
+      (needs.changes.outputs.back == 'true' || needs.changes.outputs.admin == 'true' || needs.changes.outputs.web == 'true')
     permissions:
       contents: read
       packages: write
@@ -238,6 +239,7 @@ jobs:
           - { name: paroquia-api,      context: backend/nest-api,    target: runtime }
           - { name: paroquia-migrator, context: backend/nest-api,    target: migrator }
           - { name: paroquia-admin,    context: frontend/next-admin, target: '' }
+          - { name: paroquia-web,      context: frontend/next-web,   target: '' }
     runs-on: ${{ matrix.arch.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -293,7 +295,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        image: [paroquia-api, paroquia-migrator, paroquia-admin]
+        image: [paroquia-api, paroquia-migrator, paroquia-admin, paroquia-web]
     steps:
       - uses: actions/download-artifact@v4
         with:

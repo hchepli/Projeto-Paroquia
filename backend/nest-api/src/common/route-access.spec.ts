@@ -8,11 +8,15 @@ import { IS_PUBLIC_KEY } from '../auth/decorators/public.decorator';
 import { MassesController } from '../masses/masses.controller';
 import { MassTemplatesController } from '../mass-templates/mass-templates.controller';
 import { CalendarController } from '../calendar/calendar.controller';
+import { ContactMessagesController } from '../contact-messages/contact-messages.controller';
+import { NewsletterSubscribersController } from '../newsletter-subscribers/newsletter-subscribers.controller';
 
 const CONTROLLERS = [
   MassesController,
   MassTemplatesController,
   CalendarController,
+  ContactMessagesController,
+  NewsletterSubscribersController,
 ];
 
 describe('toda rota declara @Public ou @Roles', () => {

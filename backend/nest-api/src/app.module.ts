@@ -30,6 +30,8 @@ import {
   envValidationOptions,
 } from './config/env.validation';
 import { HealthModule } from './health/health.module';
+import { ContactMessagesModule } from './contact-messages/contact-messages.module';
+import { NewsletterSubscribersModule } from './newsletter-subscribers/newsletter-subscribers.module';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { buildLoggerParams } from './common/logging/logger.config';
 
@@ -65,6 +67,8 @@ import { buildLoggerParams } from './common/logging/logger.config';
     PermissionModule,
     StorageModule,
     CalendarModule,
+    ContactMessagesModule,
+    NewsletterSubscribersModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

@@ -118,6 +118,36 @@ export class AlbumsService {
     return album;
   }
 
+  // Site público: álbum + fotos em UMA chamada. Capa = isCover (o web decide o destaque).
+  async findBySlug(slug: string) {
+    const album = await this.prismaService.album.findUnique({
+      where: { slug },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        createdAt: true,
+        event: { select: { id: true, name: true, slug: true, status: true } },
+        photos: {
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, url: true, isCover: true },
+        },
+      },
+    });
+    if (!album) throw new NotFoundException('Álbum não encontrado');
+
+    // L6: evento cancelado não é público. O álbum continua, sem o vínculo.
+    const { event, ...rest } = album;
+    return {
+      ...rest,
+      event:
+        event?.status === 'ACTIVE'
+          ? { id: event.id, name: event.name, slug: event.slug }
+          : null,
+    };
+  }
+
   async update(id: number, dto: UpdateAlbumDto) {
     await this.findOne(id);
     await this.assertEventExists(dto.eventId);

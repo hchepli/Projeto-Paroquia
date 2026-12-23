@@ -10,8 +10,10 @@ import {
   Post,
   Query,
   Req,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { EventsService } from './events.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
@@ -24,6 +26,10 @@ import { RemoveEventQueryDto } from './dto/remove-event-query.dto';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Auditable } from '../audit-logs/decorators/auditable.decorator';
+import {
+  imageUpload,
+  type UploadedFileLike,
+} from '../common/utils/image-upload.util';
 
 const READ_ROLES = ['Admin Geral', 'Secretaria', 'Coordenador de Pastoral'];
 // UC036: só estes veem contagem/lista de confirmações
@@ -39,8 +45,10 @@ export class EventsController {
 
   @Auditable('Event')
   @Post()
-  create(@Body() dto: CreateEventDto) {
-    return this.eventsService.create(dto);
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @UseInterceptors(imageUpload)
+  create(@Body() dto: CreateEventDto, @UploadedFile() file?: UploadedFileLike) {
+    return this.eventsService.create(dto, file);
   }
 
   // Público: só ACTIVE. (includeAll saiu: em rota @Public o JwtAuthGuard não popula req.user.)
@@ -83,8 +91,14 @@ export class EventsController {
 
   @Auditable('Event')
   @Patch(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateEventDto) {
-    return this.eventsService.update(id, dto);
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @UseInterceptors(imageUpload)
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateEventDto,
+    @UploadedFile() file?: UploadedFileLike,
+  ) {
+    return this.eventsService.update(id, dto, file);
   }
 
   @Auditable('Event')

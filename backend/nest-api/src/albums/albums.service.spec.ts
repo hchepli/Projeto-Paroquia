@@ -21,6 +21,55 @@ describe('AlbumsService', () => {
   let prisma: any;
   let storage: any;
 
+  describe('findBySlug', () => {
+    it('devolve álbum com fotos em ordem, sem authorId nem campos internos', async () => {
+      prisma.album.findUnique.mockResolvedValue({
+        id: 1,
+        slug: 'festa',
+        photos: [],
+      });
+      await service.findBySlug('festa');
+      const args = prisma.album.findUnique.mock.calls[0][0];
+      expect(args.where).toEqual({ slug: 'festa' });
+      expect(args.select.photos.orderBy).toEqual([
+        { createdAt: 'asc' },
+        { id: 'asc' },
+      ]);
+      expect(args.select.photos.select).toEqual({
+        id: true,
+        url: true,
+        isCover: true,
+      });
+    });
+
+    it('mantém o vínculo com evento ativo, sem expor o status', async () => {
+      prisma.album.findUnique.mockResolvedValue({
+        id: 1,
+        slug: 'festa',
+        photos: [],
+        event: { id: 3, name: 'Festa', slug: 'festa', status: 'ACTIVE' },
+      });
+      const album = await service.findBySlug('festa');
+      expect(album.event).toEqual({ id: 3, name: 'Festa', slug: 'festa' });
+    });
+
+    it('omite o vínculo quando o evento está cancelado (L6)', async () => {
+      prisma.album.findUnique.mockResolvedValue({
+        id: 1,
+        slug: 'festa',
+        photos: [],
+        event: { id: 3, name: 'Festa', slug: 'festa', status: 'CANCELLED' },
+      });
+      const album = await service.findBySlug('festa');
+      expect(album.event).toBeNull();
+    });
+
+    it('404 se o slug não existe', async () => {
+      prisma.album.findUnique.mockResolvedValue(null);
+      await expect(service.findBySlug('x')).rejects.toThrow(NotFoundException);
+    });
+  });
+
   beforeEach(async () => {
     jest.resetAllMocks();
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);

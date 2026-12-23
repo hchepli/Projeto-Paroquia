@@ -6,12 +6,19 @@ import { AlbumPhotoItem } from "@/types/institutional/albumListItem";
 
 interface PhotoLightboxProps {
   photos: AlbumPhotoItem[];
+  albumTitle: string;
   activeIndex: number;
   onClose: () => void;
   onNavigate: (index: number) => void;
 }
 
-export default function PhotoLightbox({ photos, activeIndex, onClose, onNavigate }: PhotoLightboxProps) {
+export default function PhotoLightbox({
+  photos,
+  albumTitle,
+  activeIndex,
+  onClose,
+  onNavigate,
+}: PhotoLightboxProps) {
   const goNext = useCallback(() => {
     onNavigate((activeIndex + 1) % photos.length);
   }, [activeIndex, photos.length, onNavigate]);
@@ -64,7 +71,7 @@ export default function PhotoLightbox({ photos, activeIndex, onClose, onNavigate
 
       <img
         src={photo.url}
-        alt={photo.description ?? "Foto do álbum"}
+        alt={`Foto ${activeIndex + 1} de ${photos.length} do álbum ${albumTitle}`}
         onClick={(event) => event.stopPropagation()}
         className="max-h-full max-w-full object-contain rounded-lg"
       />
@@ -81,15 +88,6 @@ export default function PhotoLightbox({ photos, activeIndex, onClose, onNavigate
         >
           <ChevronRight size={40} />
         </button>
-      )}
-
-      {photo.description && (
-        <p
-          onClick={(event) => event.stopPropagation()}
-          className="absolute bottom-4 sm:bottom-8 left-1/2 -translate-x-1/2 text-white/80 text-sm text-center px-4"
-        >
-          {photo.description}
-        </p>
       )}
     </div>
   );

@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { PARISH, WHATSAPP_LINKS } from "@/constants/parish";
 import SectionDivider from "./chevski/SectionDivider";
 import Container from "./Container";
 
@@ -18,19 +20,19 @@ export default function FooterComponent() {
             </p>
             <div className="flex gap-3">
               <a
-                href="#"
+                href={PARISH.instagram || "#"}
                 className="flex items-center rounded-full justify-center bg-white p-2"
               >
                 <img className="w-7 h-auto" src="/img/svg/instagram.png" alt="Instagram" />
               </a>
               <a
-                href="#"
+                href={PARISH.youtube || "#"}
                 className="flex items-center rounded-full justify-center bg-white p-2"
               >
                 <img className="w-7 h-auto" src="/img/svg/youtube.png" alt="Youtube" />
               </a>
               <a
-                href="#"
+                href={PARISH.facebook || "#"}
                 className="flex items-center rounded-full justify-center bg-white p-2"
               >
                 <img className="w-7 h-auto" src="/img/svg/facebook.png" alt="Facebook" />
@@ -87,21 +89,20 @@ export default function FooterComponent() {
           <div className="flex flex-col gap-2">
             <h4 className="text-white font-semibold text-sm">Links Úteis:</h4>
             <ul className="text-white/70 text-sm flex flex-col gap-1">
-              <li><a href="#">Pedidos de Oração</a></li>
-              <li><a href="#">Faça sua Doação</a></li>
-              <li><a href="#">Portal da Transparência</a></li>
+              <li><a href={WHATSAPP_LINKS.prayer} target="_blank" rel="noopener noreferrer">Pedidos de Oração</a></li>
+              <li><a href={WHATSAPP_LINKS.donation} target="_blank" rel="noopener noreferrer">Faça sua Doação</a></li>
             </ul>
           </div>
 
           <div className="flex flex-col gap-2">
             <h4 className="text-white font-semibold text-sm">Navegação:</h4>
             <ul className="text-white/70 text-sm flex flex-col gap-1">
-              <li><a href="#">Home</a></li>
-              <li><a href="#">Eventos</a></li>
-              <li><a href="#">Comunidade</a></li>
-              <li><a href="#">Sacramentos</a></li>
-              <li><a href="#">Galeria</a></li>
-              <li><a href="#">Contato</a></li>
+              <li><Link href="/">Home</Link></li>
+              <li><Link href="/eventos">Eventos</Link></li>
+              <li><Link href="/pastorais">Comunidade</Link></li>
+              <li><Link href="/sacramentos">Sacramentos</Link></li>
+              <li><Link href="/galeria">Galeria</Link></li>
+              <li><Link href="/contato">Contato</Link></li>
             </ul>
           </div>
         </div>

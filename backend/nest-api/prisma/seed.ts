@@ -113,6 +113,7 @@ async function main() {
       description: 'Pastoral responsável pela catequese infantil e de adultos',
       contact: 'catequese@paroquia.org',
       defaultRole: 'apoio_organizacao',
+      slug: 'catequese',
     },
   });
 
@@ -122,6 +123,7 @@ async function main() {
       description: 'Pastoral responsável pela organização litúrgica das missas',
       contact: 'liturgia@paroquia.org',
       defaultRole: 'leitor',
+      slug: 'liturgia',
     },
   });
 
@@ -131,6 +133,7 @@ async function main() {
       description: 'Pastoral dos coroinhas e acólitos',
       contact: 'coroinhas@paroquia.org',
       defaultRole: 'coroinha',
+      slug: 'coroinhas',
     },
   });
 

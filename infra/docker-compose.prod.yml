@@ -108,6 +108,28 @@ services:
     # healthcheck: vem do Dockerfile (/api/health)
 
   # ----------------------------------------------------------
+  # Site público: sem porta no host. IMAGE_HOSTS é lido no BUILD.
+  # ----------------------------------------------------------
+  web:
+    build:
+      context: ../frontend/next-web
+      args:
+        IMAGE_HOSTS: ${IMAGE_HOSTS:-res.cloudinary.com}
+    image: ghcr.io/hchepli/paroquia-web:${IMAGE_TAG:-main}
+    restart: unless-stopped
+    environment:
+      NEST_API_URL: http://api:3000
+      SITE_URL: https://${SITE_WEB_ADDRESS}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [interna]
+    deploy:
+      resources:
+        limits: { memory: 512m, cpus: '1.0' }
+    logging: *logging
+
+  # ----------------------------------------------------------
   # Proxy reverso: ÚNICO serviço com porta no host (80/443).
   # HTTPS automático (Let's Encrypt em prod, CA interna em localhost).
   # ----------------------------------------------------------
@@ -122,6 +144,7 @@ services:
       - '${CADDY_BIND:-0.0.0.0}:443:443/udp' # HTTP/3 (na VPS, liberar UDP 443)
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?defina SITE_ADDRESS no .env.prod}
+      SITE_WEB_ADDRESS: ${SITE_WEB_ADDRESS:?defina SITE_WEB_ADDRESS no .env.prod}
       CADDY_ENV: ${CADDY_ENV:-prod}
     volumes:
       # A pasta, não o arquivo: um git checkout troca o Caddyfile, e o mount
@@ -131,6 +154,8 @@ services:
       - caddy_config:/config
     depends_on:
       admin:
+        condition: service_healthy
+      web:
         condition: service_healthy
     networks: [interna]
     deploy:
