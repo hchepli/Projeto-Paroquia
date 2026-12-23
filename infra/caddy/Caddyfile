@@ -81,11 +81,13 @@
 	}
 }
 
-# Pós-go-live: site público
-# www.seudominio.com.br, seudominio.com.br {
-# 	import common
-# 	import /etc/caddy/env/{$CADDY_ENV}.caddy
-# 	reverse_proxy web:3002 {
-# 		header_up X-Request-Id {http.request.uuid}
-# 	}
-# }
+# Site público. Quando houver domínio, o endereço sem "www" ganha um bloco de redirecionamento.
+{$SITE_WEB_ADDRESS} {
+    import common
+    import /etc/caddy/env/{$CADDY_ENV}.caddy
+
+    reverse_proxy web:3002 {
+        header_up X-Request-Id {http.request.uuid}
+        header_down -Via
+    }
+}
