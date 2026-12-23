@@ -20,6 +20,15 @@ describe('proxy (middleware)', () => {
     expect(res.headers.get('x-middleware-next')).toBe('1');
   });
 
+  it.each(['/esqueci-senha', '/redefinir-senha', '/convite'])('%s é livre, sem cookie', (path) => {
+    expect(proxy(req(path)).headers.get('x-middleware-next')).toBe('1');
+  });
+
+  it('não libera rota que só começa parecido', () => {
+    expect(proxy(req('/convites-internos')).status).toBe(307);
+    expect(proxy(req('/pessoas/convites')).status).toBe(307);
+  });
+
   it('com cookie deixa passar', () => {
     const res = proxy(req('/missas', 'abc'));
     expect(res.headers.get('x-middleware-next')).toBe('1');

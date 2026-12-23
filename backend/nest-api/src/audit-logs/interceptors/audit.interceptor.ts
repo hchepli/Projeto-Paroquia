@@ -42,6 +42,8 @@ const SENSITIVE_KEYS = new Set([
   'token',
   'accesstoken',
   'refreshtoken',
+  'tokenhash',
+  'link', // link de convite carrega o token
 ]);
 
 // Dados pessoais (LGPD, RNF007): a chave permanece, o valor é mascarado.

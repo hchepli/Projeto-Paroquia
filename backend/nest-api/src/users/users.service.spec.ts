@@ -42,6 +42,7 @@ describe('UsersService', () => {
       delete: jest.fn(),
       count: jest.fn(),
     },
+    passwordResetToken: { updateMany: jest.fn() },
     role: { findUnique: jest.fn() },
     pastoralGroup: { findUnique: jest.fn() },
     $transaction: jest.fn(),
@@ -50,7 +51,9 @@ describe('UsersService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
-    prismaMock.$transaction.mockImplementation((cb: any) => cb(prismaMock));
+    prismaMock.$transaction.mockImplementation((arg: any) =>
+      Array.isArray(arg) ? Promise.all(arg) : arg(prismaMock),
+    );
     prismaMock.$executeRaw.mockResolvedValue(1);
     (bcrypt.hash as jest.Mock).mockResolvedValue('hashed-pw');
 
@@ -81,7 +84,10 @@ describe('UsersService', () => {
       const arg = prismaMock.user.create.mock.calls[0][0];
       expect(arg.data.passwordHash).toBe('hashed-pw');
       expect(arg.data).not.toHaveProperty('password');
-      expect(arg.omit).toEqual({ passwordHash: true });
+      expect(arg.omit).toEqual({
+        passwordHash: true,
+        passwordChangedAt: true,
+      });
     });
 
     it('400 se o cargo não existe', async () => {
@@ -210,13 +216,20 @@ describe('UsersService', () => {
       );
     });
 
-    it('grava somente o novo hash', async () => {
+    it('grava o hash, encerra sessões e anula links pendentes', async () => {
       prismaMock.user.findUnique.mockResolvedValue(makeUser());
       prismaMock.user.update.mockResolvedValue({});
       await service.changePassword('u1', 'nova12345');
       expect(prismaMock.user.update).toHaveBeenCalledWith({
         where: { id: 'u1' },
-        data: { passwordHash: 'hashed-pw' },
+        data: {
+          passwordHash: 'hashed-pw',
+          passwordChangedAt: expect.any(Date),
+        },
+      });
+      expect(prismaMock.passwordResetToken.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'u1', usedAt: null },
+        data: { usedAt: expect.any(Date) },
       });
     });
   });

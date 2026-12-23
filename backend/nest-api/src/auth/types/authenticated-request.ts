@@ -12,4 +12,6 @@ export interface AuthUser {
 export type AuthenticatedRequest = Request & { user: AuthUser };
 
 // req.user depois do LocalAuthGuard (só o necessário para emitir o token)
-export type LoginRequest = Request & { user: { id: string; email: string } };
+export type LoginRequest = Request & {
+  user: { id: string; email: string; passwordChangedAt: Date | null };
+};

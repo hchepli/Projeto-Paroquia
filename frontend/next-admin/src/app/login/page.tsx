@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import Link from 'next/link';
 import LogoIgreja from '@/assets/img/logo/logo-igreja.svg';
 
 const SESSION_MESSAGE = 'Sua sessão terminou. Entre de novo.';
@@ -158,8 +159,10 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-xs text-white/50">
-            Esqueceu a senha? Fale com a secretaria da paróquia.
+          <p className="mt-6 text-center text-sm">
+            <Link href="/esqueci-senha" className="text-white/80 underline underline-offset-4 hover:text-white">
+              Esqueci minha senha
+            </Link>
           </p>
         </div>
       </div>

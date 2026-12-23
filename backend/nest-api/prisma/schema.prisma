@@ -122,6 +122,7 @@ model PastoralGroup {
   masses     MassPastoralGroup[]
   events     EventPastoralGroup[]
   volunteers Volunteer[]
+  invites    CoordinatorInvite[]
 
   @@map("pastorais")
 }
@@ -139,11 +140,17 @@ model User {
   status          UserStatus @default(ACTIVE)
   createdAt       DateTime   @default(now()) @map("created_at")
   updatedAt       DateTime   @updatedAt @map("updated_at")
+  // Token com versão diferente desta é recusado (encerra sessões antigas)
+  passwordChangedAt DateTime? @map("senha_alterada_em")
 
   role          Role           @relation(fields: [roleId], references: [id])
   pastoralGroup PastoralGroup? @relation(fields: [pastoralGroupId], references: [id])
   announcements Announcement[]
   auditLogs     AuditLog[]
+
+  passwordResetTokens PasswordResetToken[]
+  createdInvites      CoordinatorInvite[] @relation("InviteCreatedBy")
+  acceptedInvites     CoordinatorInvite[] @relation("InviteAcceptedUser")
 
   @@map("usuarios")
 }
@@ -465,4 +472,42 @@ model NewsletterSubscriber {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("inscritos_newsletter")
+}
+
+// ------------------------------------------------------------
+// ACESSO: recuperação de senha (RN021) e convite de coordenador (RN018)
+// O banco guarda só o SHA-256 do token; o token puro vai apenas no link.
+// ------------------------------------------------------------
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Char(36)
+  userId    String    @map("usuario_id") @db.Char(36)
+  tokenHash String    @unique(map: "uq_token_recuperacao_hash") @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expira_em")
+  usedAt    DateTime? @map("usado_em")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_tokens_recuperacao_usuario")
+  @@map("tokens_recuperacao_senha")
+}
+
+model CoordinatorInvite {
+  id              String    @id @default(uuid()) @db.Char(36)
+  pastoralGroupId Int       @map("pastoral_id")
+  email           String?   @db.VarChar(180)
+  tokenHash       String    @unique(map: "uq_convite_token_hash") @map("token_hash") @db.VarChar(64)
+  expiresAt       DateTime  @map("expira_em")
+  usedAt          DateTime? @map("usado_em")
+  revokedAt       DateTime? @map("revogado_em")
+  createdById     String    @map("criado_por_id") @db.Char(36)
+  acceptedUserId  String?   @map("usuario_aceito_id") @db.Char(36)
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  pastoralGroup PastoralGroup @relation(fields: [pastoralGroupId], references: [id], onDelete: Cascade)
+  createdBy     User          @relation("InviteCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  acceptedUser  User?         @relation("InviteAcceptedUser", fields: [acceptedUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt], map: "idx_convites_created_at")
+  @@map("convites_coordenador")
 }

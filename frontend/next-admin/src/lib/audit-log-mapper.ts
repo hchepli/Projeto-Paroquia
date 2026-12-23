@@ -29,6 +29,7 @@ const ENTITY: Record<string, { noun: string; fem: boolean }> = {
   Photo: { noun: 'foto', fem: true },
   Sacrament: { noun: 'sacramento', fem: false },
   Category: { noun: 'categoria', fem: true },
+  CoordinatorInvite: { noun: 'convite de coordenador', fem: false },
 };
 
 export const ENTITY_FILTER_OPTIONS = Object.entries(ENTITY)

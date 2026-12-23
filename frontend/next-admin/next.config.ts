@@ -48,6 +48,12 @@ const nextConfig: NextConfig = {
           ...(isDev ? [] : [{ key: 'Content-Security-Policy-Report-Only', value: csp }]),
         ],
       },
+      // Telas abertas por link com token: não mandam Referer para lugar nenhum.
+      // Fica depois da regra geral para sobrescrever o mesmo header.
+      ...['/esqueci-senha', '/redefinir-senha', '/convite'].map((source) => ({
+        source,
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      })),
     ];
   },
 };

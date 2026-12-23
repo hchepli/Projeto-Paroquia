@@ -14,8 +14,10 @@ import { ROLE_NAMES } from '@/lib/constants/role-names';
 import { errorMessage } from '@/lib/api-error';
 import { HeaderAction } from '@/components/ui/buttons/ActionButton';
 
-// Quem vê Usuários. O users.controller do back precisa liberar os mesmos cargos.
-const USERS_ROLES: string[] = [ROLE_NAMES.ADMIN, ROLE_NAMES.SECRETARIA];
+// Quem vê Usuários. O users.controller do back libera os mesmos cargos.
+const USERS_ROLES: string[] = [ROLE_NAMES.ADMIN];
+// Quem convida coordenadores (igual ao coordinator-invites.controller do back).
+const INVITE_ROLES: string[] = [ROLE_NAMES.ADMIN, ROLE_NAMES.SECRETARIA];
 
 type Kind = 'VOLUNTARIO' | 'USUARIO';
 
@@ -42,6 +44,7 @@ export default function PessoasPage() {
 
   const isCoordenador = roleName === ROLE_NAMES.COORDENADOR;
   const canSeeUsers = !!roleName && USERS_ROLES.includes(roleName);
+  const canInvite = !!roleName && INVITE_ROLES.includes(roleName);
   const coordenadorSemPastoral = isCoordenador && !currentUser?.pastoralGroup;
 
   const { data: volunteers = [], isLoading: volLoading, error: volError } = useVolunteers();
@@ -90,9 +93,15 @@ export default function PessoasPage() {
       ? []
       : [{ label: 'Cadastrar voluntário', onClick: () => router.push('/pessoas/voluntarios/registrar') }]),
     ...(canSeeUsers ? [{ label: 'Cadastrar usuário', onClick: () => router.push('/pessoas/usuarios/registrar') }] : []),
+    ...(canInvite
+      ? [{ label: 'Convidar coordenador', onClick: () => router.push('/pessoas/convites/registrar') }]
+      : []),
     { label: 'Ver voluntários', kind: 'navigate', onClick: () => router.push('/pessoas/voluntarios') },
     ...(canSeeUsers
       ? [{ label: 'Ver usuários', kind: 'navigate' as const, onClick: () => router.push('/pessoas/usuarios') }]
+      : []),
+    ...(canInvite
+      ? [{ label: 'Ver convites', kind: 'navigate' as const, onClick: () => router.push('/pessoas/convites') }]
       : []),
   ];
 
