@@ -46,3 +46,29 @@ describe('env.validation - logs', () => {
     expect((value as { LOG_LEVEL: string }).LOG_LEVEL).toBe('info');
   });
 });
+
+describe('env.validation - e-mail', () => {
+  it('exige MAIL_PROVIDER e ADMIN_URL', () => {
+    expect(errorsFor({}, 'MAIL_PROVIDER')).toHaveLength(1);
+    expect(errorsFor({}, 'ADMIN_URL')).toHaveLength(1);
+  });
+
+  it('com smtp, exige host, porta e remetente', () => {
+    const env = { MAIL_PROVIDER: 'smtp' };
+    expect(errorsFor(env, 'SMTP_HOST')).toHaveLength(1);
+    expect(errorsFor(env, 'SMTP_PORT')).toHaveLength(1);
+    expect(errorsFor(env, 'MAIL_FROM')).toHaveLength(1);
+  });
+
+  it('com disabled, aceita os dados de SMTP vazios', () => {
+    const env = {
+      MAIL_PROVIDER: 'disabled',
+      SMTP_HOST: '',
+      SMTP_PORT: '',
+      MAIL_FROM: '',
+    };
+    expect(errorsFor(env, 'SMTP_HOST')).toHaveLength(0);
+    expect(errorsFor(env, 'SMTP_PORT')).toHaveLength(0);
+    expect(errorsFor(env, 'MAIL_FROM')).toHaveLength(0);
+  });
+});

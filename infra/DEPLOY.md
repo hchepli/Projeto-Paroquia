@@ -9,6 +9,17 @@ docker @dc logs -f api        # ver logs
 docker @dc down               # parar (nunca use -v: apaga o banco)
 ```
 
+## PENDÊNCIA: e-mail real (recuperação de senha)
+
+Hoje a produção sobe com `MAIL_PROVIDER=disabled`: nenhum e-mail é enviado e a API avisa isso no log ao iniciar. Antes de liberar "Esqueci minha senha" para a equipe:
+
+1. Definir domínio e provedor de e-mail.
+2. Configurar SPF, DKIM e DMARC no DNS.
+3. No `.env.prod`: `MAIL_PROVIDER=smtp`, `MAIL_FROM` e `SMTP_*`.
+4. `docker @dc up -d api` e testar a entrega no Gmail e no Outlook.
+
+O convite de coordenador não depende disso (o link é copiado e enviado pelo WhatsApp).
+
 ## Backup
 
 Automático às 02:00, em `infra/backups`. Se a máquina estiver desligada nesse horário, não há backup do dia.

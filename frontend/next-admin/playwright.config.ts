@@ -32,6 +32,8 @@ export default defineConfig({
         CLOUDINARY_API_KEY: 'fake',
         CLOUDINARY_API_SECRET: 'fake',
         TRUST_PROXY_HOPS: '0',
+        MAIL_PROVIDER: 'disabled',
+        ADMIN_URL: 'http://localhost:3001',
       },
     },
     {

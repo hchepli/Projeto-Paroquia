@@ -9,6 +9,14 @@ const requiredWhen = (provider: 'r2' | 'cloudinary') =>
     otherwise: Joi.optional().allow(''),
   });
 
+// Obrigatória só quando o envio de e-mail está ligado (MAIL_PROVIDER=smtp).
+const requiredForSmtp = () =>
+  Joi.string().when('MAIL_PROVIDER', {
+    is: 'smtp',
+    then: Joi.required(),
+    otherwise: Joi.optional().allow(''),
+  });
+
 export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string()
     .valid('development', 'production', 'test')
@@ -40,6 +48,26 @@ export const envValidationSchema = Joi.object({
 
   DATABASE_URL: Joi.string().required(),
   JWT_SECRET: Joi.string().min(32).required(),
+
+  // E-mail (recuperação de senha).
+  // PENDÊNCIA DE PRODUÇÃO: "disabled" é temporário, até existir domínio e
+  // provedor real. Com "disabled" nenhum e-mail é enviado.
+  MAIL_PROVIDER: Joi.string().valid('smtp', 'disabled').required(),
+  MAIL_FROM: requiredForSmtp(),
+  SMTP_HOST: requiredForSmtp(),
+  SMTP_PORT: Joi.number()
+    .port()
+    .empty('')
+    .when('MAIL_PROVIDER', { is: 'smtp', then: Joi.required() }),
+  SMTP_USER: Joi.string().allow(''),
+  SMTP_PASSWORD: Joi.string().allow(''),
+  // true = TLS direto (porta 465). false = STARTTLS quando o servidor oferecer.
+  SMTP_SECURE: Joi.boolean().empty('').default(false),
+
+  // Base dos links enviados (nunca vem do header da requisição).
+  ADMIN_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .required(),
 
   STORAGE_PROVIDER: Joi.string().valid('r2', 'cloudinary').required(),
 
