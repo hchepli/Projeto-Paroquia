@@ -7,6 +7,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 interface JwtPayload {
   sub: string;
   email: string;
+  /** Data da última troca de senha (ms). Ausente = nunca trocou. */
+  pwv?: number;
 }
 
 @Injectable()
@@ -31,6 +33,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         id: true,
         email: true,
         status: true,
+        passwordChangedAt: true,
         roleId: true,
         pastoralGroupId: true,
         role: { select: { name: true } },
@@ -38,6 +41,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
 
     if (!user || user.status !== 'ACTIVE') {
+      throw new UnauthorizedException();
+    }
+
+    // Senha trocada depois deste login -> a sessão antiga não vale mais
+    if ((user.passwordChangedAt?.getTime() ?? 0) !== (payload.pwv ?? 0)) {
       throw new UnauthorizedException();
     }
 

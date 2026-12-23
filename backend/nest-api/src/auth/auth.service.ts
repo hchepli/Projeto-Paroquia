@@ -40,8 +40,14 @@ export class AuthService {
 
   // Sem queries: cargo e pastoral são lidos do banco a cada
   // requisição pela JwtStrategy, então o token só carrega a identidade.
-  login(user: { id: string; email: string }) {
-    const payload = { sub: user.id, email: user.email };
+  login(user: { id: string; email: string; passwordChangedAt?: Date | null }) {
+    const payload = {
+      sub: user.id,
+      email: user.email,
+      ...(user.passwordChangedAt && {
+        pwv: user.passwordChangedAt.getTime(),
+      }),
+    };
 
     return {
       access_token: this.jwtService.sign(payload),

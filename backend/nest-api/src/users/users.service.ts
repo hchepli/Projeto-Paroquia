@@ -22,7 +22,10 @@ const USER_INCLUDE = {
 } satisfies Prisma.UserInclude;
 
 // O hash nunca sai do banco, exceto em findByEmail (Auth)
-const USER_OMIT = { passwordHash: true } satisfies Prisma.UserOmit;
+const USER_OMIT = {
+  passwordHash: true,
+  passwordChangedAt: true,
+} satisfies Prisma.UserOmit;
 
 @Injectable()
 export class UsersService {
@@ -107,6 +110,17 @@ export class UsersService {
       (nextRole.name !== ROLE_NAMES.ADMIN ||
         dto.status === UserStatus.INACTIVE);
 
+    // Troca de e-mail ou inativação anula os links de recuperação pendentes
+    const killsResetLinks =
+      (dto.email !== undefined && dto.email !== current.email) ||
+      dto.status === UserStatus.INACTIVE;
+    if (killsResetLinks) {
+      await this.prisma.passwordResetToken.updateMany({
+        where: { userId: id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+    }
+
     try {
       if (!removesActiveAdmin) {
         return await this.prisma.user.update({
@@ -136,7 +150,18 @@ export class UsersService {
   async changePassword(id: string, newPassword: string) {
     await this.findOne(id); // 404 se não existe
     const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
-    await this.prisma.user.update({ where: { id }, data: { passwordHash } });
+    const now = new Date();
+    // Derruba as sessões abertas e anula os links de recuperação pendentes
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id },
+        data: { passwordHash, passwordChangedAt: now },
+      }),
+      this.prisma.passwordResetToken.updateMany({
+        where: { userId: id, usedAt: null },
+        data: { usedAt: now },
+      }),
+    ]);
     return { id, passwordChanged: true };
   }
 
@@ -171,7 +196,7 @@ export class UsersService {
         error.code === 'P2003'
       ) {
         throw new ConflictException(
-          'Este usuário possui registros vinculados (comunicados ou auditoria). Inative-o em vez de removê-lo.',
+          'Este usuário possui registros vinculados (comunicados, convites ou auditoria). Inative-o em vez de removê-lo.',
         );
       }
       this.rethrowKnown(error);

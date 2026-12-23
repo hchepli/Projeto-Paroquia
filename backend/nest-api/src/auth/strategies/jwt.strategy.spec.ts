@@ -45,4 +45,34 @@ describe('JwtStrategy.validate', () => {
       pastoralGroupId: 7,
     });
   });
+
+  const active = {
+    id: 'u1',
+    email: 'a@a.com',
+    status: 'ACTIVE',
+    roleId: 1,
+    pastoralGroupId: null,
+    role: { name: 'Secretaria' },
+  };
+  const changedAt = new Date('2026-12-23T12:00:00.000Z');
+
+  it('rejeita token emitido antes da troca de senha', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      ...active,
+      passwordChangedAt: changedAt,
+    });
+    await expect(strategy.validate(payload)).rejects.toThrow(
+      UnauthorizedException,
+    );
+  });
+
+  it('aceita token emitido depois da troca de senha', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      ...active,
+      passwordChangedAt: changedAt,
+    });
+    await expect(
+      strategy.validate({ ...payload, pwv: changedAt.getTime() }),
+    ).resolves.toMatchObject({ userId: 'u1' });
+  });
 });
