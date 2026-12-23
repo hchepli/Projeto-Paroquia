@@ -161,3 +161,52 @@ export async function proxyRequest(req: NextRequest, path: string, opts: { maxBy
     return backendUnavailable();
   }
 }
+
+const MAX_PUBLIC_BYTES = 4 * 1024; // 4 KB: só token, nome, e-mail e senha
+
+function reply(message: string, status: number) {
+  return NextResponse.json({ message }, { status });
+}
+
+/** O Nest manda array (em inglês, às vezes) nos erros de validação. */
+function publicMessage(body: unknown) {
+  const raw = (body as { message?: unknown } | null)?.message;
+  if (typeof raw === 'string') return raw;
+  const passwordRule = Array.isArray(raw) && raw.find((m) => String(m).startsWith('A senha'));
+  return passwordRule ? String(passwordRule) : 'Confira os campos e tente de novo.';
+}
+
+/**
+ * Escrita SEM login (recuperar senha e aceitar convite): Origin, teto de corpo,
+ * IP real (via apiFetch) e mensagens seguras. O corpo nunca é logado.
+ */
+export async function publicProxy(req: NextRequest, path: string) {
+  const badOrigin = checkOrigin(req);
+  if (badOrigin) return badOrigin;
+
+  const tooBig = checkSize(req, MAX_PUBLIC_BYTES);
+  if (tooBig) return tooBig;
+
+  const text = await req.text();
+  if (Buffer.byteLength(text) > MAX_PUBLIC_BYTES) return reply('O texto enviado é grande demais.', 413);
+
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return reply('Não entendemos o pedido. Recarregue a página e tente de novo.', 400);
+  }
+
+  try {
+    const res = await apiFetch(path, { method: 'POST', body: JSON.stringify(json) });
+    const data = await res.json().catch(() => null);
+
+    if (res.ok) return NextResponse.json(data, { status: res.status });
+    if (res.status === 429) return reply('Muitas tentativas. Aguarde alguns minutos e tente de novo.', 429);
+    if (res.status === 400 || res.status === 409) return reply(publicMessage(data), res.status);
+    return reply('Algo deu errado no sistema. Tente de novo em instantes.', 503);
+  } catch (error) {
+    await logBackendFailure('POST', path, error);
+    return backendUnavailable();
+  }
+}
