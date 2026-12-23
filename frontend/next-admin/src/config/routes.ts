@@ -12,6 +12,7 @@ export const ROUTES = {
   sacramentos: '/sacramentos',
   avisos: '/avisos',
   albuns: '/albuns',
+  mensagens: '/mensagens',
   pessoas: '/pessoas',
   pastorais: '/pastorais',
   configuracoes: '/configuracoes',

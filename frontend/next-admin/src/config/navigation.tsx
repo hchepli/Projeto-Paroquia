@@ -13,6 +13,7 @@ import {
   LucideIcon,
   Megaphone,
   Settings,
+  Mail,
   Users,
 } from 'lucide-react';
 import type { NavItem } from '@/components/ui/nav/NavLink';
@@ -49,6 +50,7 @@ const MAIN: ConfigSection[] = [
     items: [
       { label: 'Avisos', href: ROUTES.avisos, icon: icon(Megaphone), roles: ADMIN_SEC },
       { label: 'Álbuns', href: ROUTES.albuns, icon: icon(Images), roles: ADMIN_SEC },
+      { label: 'Mensagens', href: ROUTES.mensagens, icon: icon(Mail), roles: ADMIN_SEC }
     ],
   },
   {
