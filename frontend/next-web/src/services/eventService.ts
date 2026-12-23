@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { apiGet, apiGetOrNull } from "@/lib/api";
-import { contactInfoMock } from "@/data/institutional/contactInfo";
+import { PARISH } from "@/constants/parish";
 import { EventDetail, EventListPage } from "@/types/event/eventListItem";
 import { EventSlide } from "@/types/event/eventSlide";
 import {
@@ -55,5 +55,5 @@ export async function getUpcomingEventSlides(): Promise<EventSlide[]> {
 // `cache` evita chamar a API duas vezes na mesma visita (generateMetadata + página).
 export const getEventDetail = cache(async (slug: string): Promise<EventDetail | null> => {
   const item = await apiGetOrNull<ApiEventDetail>(`/events/slug/${encodeURIComponent(slug)}`);
-  return item && toEventDetail(item, contactInfoMock.whatsappHref);
+  return item && toEventDetail(item, PARISH.whatsappHref);
 });

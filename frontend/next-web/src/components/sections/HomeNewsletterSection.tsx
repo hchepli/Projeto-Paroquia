@@ -3,10 +3,12 @@
 import Container from "@/components/layout/Container";
 import { NewsletterForm } from "@/components/ui/form/NewsletterForm";
 import { NewsletterIntro } from "@/components/ui/layout/NewsletterIntro";
+import { FormFeedback } from "@/components/ui/form/FormFeedback";
+import { useFormSubmit } from "@/lib/useFormSubmit";
 
-// Fica como componente de cliente porque o formulário recebe uma função (onSubmit).
-// Sem endpoint de newsletter ainda (L7): comportamento igual ao de antes.
 export default function HomeNewsletterSection() {
+  const { status, onSubmit } = useFormSubmit("/api/newsletter");
+
   return (
     <Container className="flex justify-center items-center min-h-[95dvh]">
       <div className="flex justify-center items-center flex-col gap-3 w-full">
@@ -18,11 +20,9 @@ export default function HomeNewsletterSection() {
         />
         <NewsletterForm
           className="w-full sm:w-[80%] md:w-[60%] lg:w-[45%]"
-          onSubmit={(email) => {
-            // ex: chamar API de inscrição
-            console.log("Inscrever:", email);
-          }}
+          onSubmit={onSubmit}
         />
+        <FormFeedback status={status} />
       </div>
     </Container>
   );

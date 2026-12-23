@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Button from "@/components/ui/buttons/Button";
-import { contactInfoMock } from "@/data/institutional/contactInfo";
+import { PARISH } from "@/constants/parish";
 import { validatePresence } from "@/utils/presence";
 
 interface PresenceFormProps {
@@ -87,8 +87,8 @@ export default function PresenceForm({ eventId }: PresenceFormProps) {
           <p className="mt-1">
             Também registramos o endereço IP, para evitar abusos. Só a equipe autorizada da
             paróquia vê seu nome e contato. Para pedir a exclusão, fale com a secretaria pelo
-            e-mail <span className="break-all">{contactInfoMock.email}</span> ou pelo telefone{" "}
-            {contactInfoMock.phone}.
+            e-mail <span className="break-all">{PARISH.email}</span> ou pelo telefone{" "}
+            {PARISH.phone}.
           </p>
         </details>
       </div>

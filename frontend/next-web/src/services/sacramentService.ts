@@ -1,5 +1,5 @@
 import { apiGet, apiGetOrNull } from "@/lib/api";
-import { contactInfoMock } from "@/data/institutional/contactInfo";
+import { PARISH } from "@/constants/parish";
 import { Sacrament, SacramentDetail, SacramentFaqItem } from "@/types/institutional/sacrament";
 
 // Formato que a API devolve. A lista já vem ordenada por displayOrder.
@@ -14,7 +14,7 @@ interface ApiSacrament {
 
 // O número continua fixo no código, o mesmo da página de Contato (RN011).
 function buildWhatsappHref(sacramentName: string): string {
-  const baseNumber = contactInfoMock.whatsappHref.split("?")[0];
+  const baseNumber = PARISH.whatsappHref.split("?")[0];
   const message = `Olá! Gostaria de saber mais sobre como me preparar para o sacramento de ${sacramentName}.`;
   return `${baseNumber}?text=${encodeURIComponent(message)}`;
 }

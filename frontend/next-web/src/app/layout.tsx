@@ -1,20 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { Geist, Geist_Mono } from "next/font/google";
 import "../styles/globals.css";
 import HeaderComponent from "../components/layout/HeaderComponent";
-import FooterCompoqnent from "../components/layout/FooterComponent";
+import FooterComponent from "../components/layout/FooterComponent";
 import { getAllPastorals } from "../services/pastoralService";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "Paróquia Divino Espírito Santo - Joinville",
@@ -42,17 +31,12 @@ export default async function RootLayout({
   const pastorals = await getMenuPastorals();
 
   return (
-    <html
-      lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="pt-BR" className="h-full antialiased">
       <body className="min-h-full">
         <HeaderComponent pastorals={pastorals} />
-        <main className="min-h-full flex flex-col">
-        {children}
-        </main>
-        <FooterCompoqnent />
-        </body>
+        <main className="min-h-full flex flex-col">{children}</main>
+        <FooterComponent />
+      </body>
     </html>
   );
 }

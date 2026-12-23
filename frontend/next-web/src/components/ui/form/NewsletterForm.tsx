@@ -1,9 +1,14 @@
+"use client";
+
 import { MoveRight } from "lucide-react";
+import { Honeypot } from "@/components/ui/form/FormFeedback";
 
 interface NewsletterFormProps {
   placeholder?: string;
   buttonLabel?: string;
-  onSubmit?: (email: string) => void;
+  onSubmit?: (event: React.FormEvent<HTMLFormElement>) => void;
+  /** Com endereço, o campo e o botão só abrem o link (ex.: WhatsApp). */
+  href?: string;
   className?: string;
   size?: "default" | "lg";
 }
@@ -12,14 +17,17 @@ export function NewsletterForm({
   placeholder = "Seu melhor email!",
   buttonLabel = "Se Inscreva Agora",
   onSubmit,
+  href,
   className = "",
   size = "default",
 }: NewsletterFormProps) {
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const email = new FormData(e.currentTarget).get("email") as string;
-    onSubmit?.(email);
+    if (href) openLink();
+    else onSubmit?.(e);
   };
+
+  const openLink = () => window.open(href, "_blank", "noopener,noreferrer");
 
   const textSizes = {
     default: "text-xs sm:text-base",
@@ -50,9 +58,12 @@ export function NewsletterForm({
         type="email"
         name="email"
         placeholder={placeholder}
-        required
+        required={!href}
+        readOnly={Boolean(href)}
+        onClick={href ? openLink : undefined}
         className={`flex-1 min-w-0 bg-transparent outline-none text-black/80 placeholder:text-black/40 ${textSizes[size]} ${inputPaddings[size]}`}
       />
+      <Honeypot />
       <button
         type="submit"
         className={`flex items-center gap-1 sm:gap-2 bg-[#7A0C1E] text-white rounded-full h-full font-medium hover:bg-[#661828] transition-colors whitespace-nowrap ${buttonPaddings[size]} ${textSizes[size]}`}

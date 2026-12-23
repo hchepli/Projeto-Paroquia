@@ -10,6 +10,7 @@ import WaveText from "@/components/layout/chevski/WaveText";
 import EventHeroCarousel from "@/components/sections/EventHeroCarousel";
 import WeeklyScheduleCarousel from "@/components/sections/WeeklyScheduleCarousel";
 import HomeNewsletterSection from "@/components/sections/HomeNewsletterSection";
+import { PARISH, WHATSAPP_LINKS } from "@/constants/parish";
 import { getUpcomingEventSlides } from "@/services/eventService";
 import { getWeeklyMassSchedule } from "@/services/massService";
 import { EventSlide } from "@/types/event/eventSlide";
@@ -50,6 +51,7 @@ export default function Home() {
           title="Com Você em Qualquer Lugar"
           description="Confira nossa agenda presencial e também acompanhe as transmissões ao vivo de onde estiver usando a internet. Veja a programação a seguir:"
           buttonLabel="Ver Transmissão"
+          href={PARISH.youtube}
         />
 
         <div className="flex flex-1 flex-col justify-center items-start gap-5 overflow-hidden w-full">
@@ -65,12 +67,14 @@ export default function Home() {
             title="Faça sua Doação"
             description="A doação é um modo de agradecer a Deus por todas as bênçãos na nossa vida. E também é como plantamos a semente em busca de alguma graça específica."
             buttonLabel="Fazer uma Doação"
+            href={WHATSAPP_LINKS.donation}
           />
 
           <TextActionBlock
             title="Faça seu Testemunho"
-            description="A oração sincera é o caminho mais puro para conversar com Deus. Abra seu coração, compartilhe seu pedido de oração e ore pelos outros no nosso mural virtual."
+            description="A oração sincera é o caminho mais puro para conversar com Deus. Abra seu coração, conte a sua história e compartilhe seu pedido de oração com a paróquia."
             buttonLabel="Conte sua História"
+            href={WHATSAPP_LINKS.testimony}
           />
         </PatternedPanel>
       </Container>
