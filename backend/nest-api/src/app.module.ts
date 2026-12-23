@@ -34,6 +34,7 @@ import { ContactMessagesModule } from './contact-messages/contact-messages.modul
 import { NewsletterSubscribersModule } from './newsletter-subscribers/newsletter-subscribers.module';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { buildLoggerParams } from './common/logging/logger.config';
+import { CoordinatorInvitesModule } from './coordinator-invites/coordinator-invites.module';
 
 @Module({
   imports: [
@@ -69,6 +70,7 @@ import { buildLoggerParams } from './common/logging/logger.config';
     CalendarModule,
     ContactMessagesModule,
     NewsletterSubscribersModule,
+    CoordinatorInvitesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

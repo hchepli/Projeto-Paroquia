@@ -10,6 +10,8 @@ import { MassTemplatesController } from '../mass-templates/mass-templates.contro
 import { CalendarController } from '../calendar/calendar.controller';
 import { ContactMessagesController } from '../contact-messages/contact-messages.controller';
 import { NewsletterSubscribersController } from '../newsletter-subscribers/newsletter-subscribers.controller';
+import { CoordinatorInvitesController } from '../coordinator-invites/coordinator-invites.controller';
+import { PasswordResetController } from '../auth/password-reset.controller';
 
 const CONTROLLERS = [
   MassesController,
@@ -17,6 +19,8 @@ const CONTROLLERS = [
   CalendarController,
   ContactMessagesController,
   NewsletterSubscribersController,
+  CoordinatorInvitesController,
+  PasswordResetController,
 ];
 
 describe('toda rota declara @Public ou @Roles', () => {
